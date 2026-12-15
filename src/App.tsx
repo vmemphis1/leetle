@@ -1,0 +1,664 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, Play, RotateCcw, Send } from 'lucide-react';
+import { PUZZLES } from './data/puzzles';
+import { evaluateTestResults } from './engine/evaluator';
+import { codeRunner } from './engine/runner';
+import type {
+  AttemptRecord,
+  BadgeId,
+  Language,
+  PlayerStats,
+  Puzzle,
+  PuzzleProgress,
+  PythonRuntimeStatus,
+  TestRunResult,
+} from './types';
+import { getDailyPuzzle } from './utils/daily';
+import {
+  applyCompletedGameToStats,
+  LANGUAGE_LABELS,
+  loadPlayerStats,
+  loadPuzzleProgress,
+  MAX_ATTEMPTS,
+  savePlayerStats,
+  savePuzzleProgress,
+} from './utils/gamification';
+import { launchConfetti } from './utils/confetti';
+import { soundEngine } from './utils/sound';
+import { ArchiveModal } from './components/ArchiveModal';
+import { CodeEditor } from './components/CodeEditor';
+import { HeaderBar } from './components/HeaderBar';
+import { HelpModal } from './components/HelpModal';
+import { ProblemPanel } from './components/ProblemPanel';
+import { ResultsModal } from './components/ResultsModal';
+import { StatsModal } from './components/StatsModal';
+import { TestInspector } from './components/TestInspector';
+import { ToastHost, type ToastItem } from './components/ToastHost';
+
+const LANGUAGES: Language[] = ['javascript', 'typescript', 'python'];
+const THEME_STORAGE_KEY = 'leetle:color-scheme';
+const LANG_PREF_KEY = 'leetle:preferred-lang';
+
+function getInitialLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(LANG_PREF_KEY);
+    if (saved === 'javascript' || saved === 'typescript' || saved === 'python') return saved;
+  } catch {
+    // ignore
+  }
+  return 'javascript';
+}
+
+function getEffectiveDark(): boolean {
+  if (typeof window === 'undefined') return false;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (meta?.content === 'dark') return true;
+  if (meta?.content === 'light') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function createFreshProgress(
+  puzzle: Puzzle,
+  mode: 'daily' | 'practice',
+  language: Language,
+  dailyKey?: string,
+): PuzzleProgress {
+  return {
+    puzzleId: puzzle.id,
+    mode,
+    dailyKey,
+    status: 'playing',
+    attempts: [],
+    drafts: { [language]: puzzle.starterCode[language] },
+    language,
+    hintsUnlocked: 0,
+    elapsedSeconds: 0,
+    startedAt: Date.now(),
+  };
+}
+
+export function App() {
+  const dailyInfo = useMemo(() => getDailyPuzzle(PUZZLES), []);
+  const [mode, setMode] = useState<'daily' | 'practice'>('daily');
+  const [activePuzzleId, setActivePuzzleId] = useState<string>(dailyInfo.puzzle.id);
+  const [stats, setStats] = useState<PlayerStats>(() => {
+    const loaded = loadPlayerStats();
+    soundEngine.enabled = loaded.soundEnabled;
+    return loaded;
+  });
+
+  const activePuzzle = useMemo(
+    () => PUZZLES.find((p) => p.id === activePuzzleId) ?? dailyInfo.puzzle,
+    [activePuzzleId, dailyInfo.puzzle],
+  );
+
+  const storageId = mode === 'daily' ? dailyInfo.dailyKey : activePuzzle.id;
+
+  const [progress, setProgress] = useState<PuzzleProgress>(() => {
+    const existing = loadPuzzleProgress('daily', dailyInfo.dailyKey);
+    if (existing && existing.puzzleId === dailyInfo.puzzle.id) return existing;
+    return createFreshProgress(dailyInfo.puzzle, 'daily', getInitialLanguage(), dailyInfo.dailyKey);
+  });
+
+  const [selectedTestIdx, setSelectedTestIdx] = useState(0);
+  const [sampleResults, setSampleResults] = useState<TestRunResult[] | null>(null);
+  const [liveCompileError, setLiveCompileError] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState<'samples' | 'submit' | null>(null);
+  const [animatingRowIdx, setAnimatingRowIdx] = useState<number | null>(null);
+  const [shakeRowIdx, setShakeRowIdx] = useState<number | null>(null);
+  const [pyStatus, setPyStatus] = useState<PythonRuntimeStatus>('idle');
+  const [isDark, setIsDark] = useState<boolean>(() => getEffectiveDark());
+
+  // Modals
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [newlyEarnedBadges, setNewlyEarnedBadges] = useState<BadgeId[]>([]);
+
+  // Toasts
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeq = useRef(1);
+
+  const pushToast = useCallback((message: string, tone: ToastItem['tone'] = 'info') => {
+    const id = toastSeq.current++;
+    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Track Python worker status
+  useEffect(() => {
+    return codeRunner.onPythonStatusChange(setPyStatus);
+  }, []);
+
+  // Warm up Python WASM immediately when user selects Python
+  useEffect(() => {
+    if (progress.language === 'python') {
+      codeRunner.warmupPython();
+    }
+  }, [progress.language]);
+
+  // Keep page title updated with current puzzle
+  useEffect(() => {
+    document.title = `${activePuzzle.title} | Leetle`;
+  }, [activePuzzle.title]);
+
+  // Listen to OS theme changes & cross-tab storage sync (per Modern Web Guidance dark-mode-toggle)
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setIsDark(getEffectiveDark());
+    mq.addEventListener('change', sync);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_STORAGE_KEY) return;
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+      if (meta) {
+        meta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+      }
+      sync();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  // Save puzzle progress whenever it updates
+  useEffect(() => {
+    savePuzzleProgress(mode, storageId, progress);
+  }, [mode, storageId, progress]);
+
+  // Save player stats whenever they update
+  useEffect(() => {
+    savePlayerStats(stats);
+    soundEngine.enabled = stats.soundEnabled;
+  }, [stats]);
+
+  // Elapsed timer while playing (pauses when tab is hidden)
+  useEffect(() => {
+    if (progress.status !== 'playing') return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      setProgress((prev) =>
+        prev.status === 'playing' ? { ...prev, elapsedSeconds: prev.elapsedSeconds + 1 } : prev,
+      );
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [progress.status]);
+
+  const loadPuzzleView = useCallback(
+    (nextMode: 'daily' | 'practice', puzzle: Puzzle) => {
+      const key = nextMode === 'daily' ? dailyInfo.dailyKey : puzzle.id;
+      const saved = loadPuzzleProgress(nextMode, key);
+      const preferredLang = getInitialLanguage();
+      const loaded =
+        saved && saved.puzzleId === puzzle.id
+          ? saved
+          : createFreshProgress(
+              puzzle,
+              nextMode,
+              preferredLang,
+              nextMode === 'daily' ? dailyInfo.dailyKey : undefined,
+            );
+
+      setMode(nextMode);
+      setActivePuzzleId(puzzle.id);
+      setProgress(loaded);
+      setSelectedTestIdx(0);
+      setSampleResults(null);
+      setLiveCompileError(null);
+      setAnimatingRowIdx(null);
+      setShakeRowIdx(null);
+      setNewlyEarnedBadges([]);
+      setResultsOpen(false);
+    },
+    [dailyInfo.dailyKey],
+  );
+
+  const handleSelectDaily = () => {
+    loadPuzzleView('daily', dailyInfo.puzzle);
+  };
+
+  const handleSelectPracticePuzzle = (puzzleId: string) => {
+    const found = PUZZLES.find((p) => p.id === puzzleId);
+    if (!found) return;
+    loadPuzzleView('practice', found);
+  };
+
+  const handlePickRandomPractice = () => {
+    const unsolved = PUZZLES.filter(
+      (p) => !stats.solvedPuzzleIds.includes(p.id) && p.id !== activePuzzle.id,
+    );
+    const pool = unsolved.length > 0 ? unsolved : PUZZLES.filter((p) => p.id !== activePuzzle.id);
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? PUZZLES[0];
+    loadPuzzleView('practice', pick);
+  };
+
+  const handleRetryPractice = () => {
+    if (mode !== 'practice') return;
+    const fresh = createFreshProgress(activePuzzle, 'practice', progress.language);
+    setProgress(fresh);
+    setSampleResults(null);
+    setLiveCompileError(null);
+    setSelectedTestIdx(0);
+    setResultsOpen(false);
+  };
+
+  const currentCode =
+    progress.drafts[progress.language] ?? activePuzzle.starterCode[progress.language];
+
+  const handleCodeChange = useCallback((nextCode: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      drafts: { ...prev.drafts, [prev.language]: nextCode },
+    }));
+  }, []);
+
+  const handleLanguageChange = (nextLang: Language) => {
+    try {
+      localStorage.setItem(LANG_PREF_KEY, nextLang);
+    } catch {
+      // ignore
+    }
+    setProgress((prev) => ({
+      ...prev,
+      language: nextLang,
+      drafts: {
+        ...prev.drafts,
+        [nextLang]: prev.drafts[nextLang] ?? activePuzzle.starterCode[nextLang],
+      },
+    }));
+    setLiveCompileError(null);
+    setSampleResults(null);
+  };
+
+  const handleResetStarter = () => {
+    setProgress((prev) => ({
+      ...prev,
+      drafts: { ...prev.drafts, [prev.language]: activePuzzle.starterCode[prev.language] },
+    }));
+    setLiveCompileError(null);
+    pushToast('Reset to starter template.');
+  };
+
+  const handleToggleTheme = () => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (!meta) return;
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const currentRendered =
+      meta.content === 'dark' || meta.content === 'light'
+        ? meta.content
+        : systemDark
+          ? 'dark'
+          : 'light';
+    const target = currentRendered === 'dark' ? 'light' : 'dark';
+    const matchesSystem = (target === 'dark') === systemDark;
+
+    if (matchesSystem) {
+      try {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      meta.content = 'light dark';
+    } else {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, target);
+      } catch {
+        // ignore
+      }
+      meta.content = target;
+    }
+    setIsDark(getEffectiveDark());
+  };
+
+  const handleToggleSound = () => {
+    setStats((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+  };
+
+  const handleUnlockHint = () => {
+    if (progress.hintsUnlocked >= activePuzzle.hints.length) return;
+    soundEngine.playHint();
+    setProgress((prev) => ({
+      ...prev,
+      hintsUnlocked: Math.min(activePuzzle.hints.length, prev.hintsUnlocked + 1),
+    }));
+  };
+
+  const fnNameForLang =
+    progress.language === 'python'
+      ? activePuzzle.pythonFunctionName
+      : activePuzzle.functionName;
+
+  const handleTestSamples = useCallback(async () => {
+    if (isRunning || progress.status !== 'playing') return;
+    setIsRunning('samples');
+    setLiveCompileError(null);
+    const sampleTests = activePuzzle.tests.filter((t) => !t.hidden);
+
+    try {
+      const response = await codeRunner.run(
+        progress.language,
+        currentCode,
+        fnNameForLang,
+        sampleTests,
+      );
+      const evaluated = evaluateTestResults(
+        sampleTests,
+        response.executions,
+        activePuzzle.compareMode,
+        response.compileError,
+      );
+      setSampleResults(evaluated);
+      setLiveCompileError(response.compileError ?? null);
+
+      if (response.compileError) {
+        soundEngine.playError();
+        pushToast('Check syntax error in output panel.', 'warn');
+      } else {
+        const passedCount = evaluated.filter((r) => r.state === 'pass').length;
+        const firstFailIdx = evaluated.findIndex((r) => r.state !== 'pass');
+        if (firstFailIdx >= 0) setSelectedTestIdx(firstFailIdx);
+        pushToast(
+          passedCount === sampleTests.length
+            ? `Samples passed (${passedCount}/${sampleTests.length})! Ready to Submit Attempt.`
+            : `Samples: ${passedCount}/${sampleTests.length} passed.`,
+          passedCount === sampleTests.length ? 'success' : 'info',
+        );
+      }
+    } finally {
+      setIsRunning(null);
+    }
+  }, [activePuzzle, currentCode, fnNameForLang, isRunning, progress.language, progress.status, pushToast]);
+
+  const handleSubmitAttempt = useCallback(async () => {
+    if (isRunning || progress.status !== 'playing') return;
+    if (progress.attempts.length >= MAX_ATTEMPTS) return;
+
+    setIsRunning('submit');
+    setLiveCompileError(null);
+    setSampleResults(null);
+
+    try {
+      const response = await codeRunner.run(
+        progress.language,
+        currentCode,
+        fnNameForLang,
+        activePuzzle.tests,
+      );
+
+      // Syntax/compile errors don't consume an attempt — they shake the active row so players fix typos fairly!
+      if (response.compileError) {
+        setLiveCompileError(response.compileError);
+        soundEngine.playError();
+        const rowIdx = progress.attempts.length;
+        setShakeRowIdx(rowIdx);
+        window.setTimeout(() => setShakeRowIdx(null), 500);
+        pushToast('Syntax error — no attempt spent! Fix and resubmit.', 'warn');
+        return;
+      }
+
+      const evaluated = evaluateTestResults(
+        activePuzzle.tests,
+        response.executions,
+        activePuzzle.compareMode,
+      );
+
+      const attemptNumber = progress.attempts.length + 1;
+      const attemptRecord: AttemptRecord = {
+        attemptNumber,
+        language: progress.language,
+        results: evaluated,
+        timestamp: Date.now(),
+        totalMs: response.totalMs,
+      };
+
+      const allPassed = evaluated.every((r) => r.state === 'pass');
+      const outOfTries = attemptNumber >= MAX_ATTEMPTS;
+      const nextStatus: PuzzleProgress['status'] = allPassed
+        ? 'won'
+        : outOfTries
+          ? 'lost'
+          : 'playing';
+
+      const rowIndex = attemptNumber - 1;
+      setAnimatingRowIdx(rowIndex);
+      evaluated.forEach((r, idx) => soundEngine.playTileFlip(r.state, idx));
+
+      const firstNonPass = evaluated.findIndex((r) => r.state !== 'pass');
+      if (firstNonPass >= 0) {
+        setSelectedTestIdx(firstNonPass);
+      }
+
+      let nextProgress: PuzzleProgress = {
+        ...progress,
+        status: nextStatus,
+        attempts: [...progress.attempts, attemptRecord],
+        completedAt: nextStatus !== 'playing' ? Date.now() : undefined,
+      };
+
+      if (nextStatus !== 'playing') {
+        const outcome = applyCompletedGameToStats(stats, activePuzzle, nextProgress);
+        if (outcome.xpBreakdown) {
+          nextProgress = {
+            ...nextProgress,
+            xpEarned: outcome.xpBreakdown.total,
+            xpBreakdown: outcome.xpBreakdown,
+          };
+        }
+        setStats(outcome.nextStats);
+        setNewlyEarnedBadges(outcome.newBadges);
+
+        if (nextStatus === 'won') {
+          soundEngine.playVictory();
+          window.setTimeout(() => launchConfetti(), 560);
+        }
+        window.setTimeout(() => setResultsOpen(true), 880);
+      } else {
+        const passCount = evaluated.filter((r) => r.state === 'pass').length;
+        const closeCount = evaluated.filter((r) => r.state === 'close').length;
+        const msg =
+          closeCount > 0
+            ? `${passCount}/5 green, ${closeCount} yellow close — inspect tiles for clues!`
+            : `${passCount}/5 tests passed — ${MAX_ATTEMPTS - attemptNumber} tries left.`;
+        window.setTimeout(() => pushToast(msg, closeCount > 0 ? 'info' : 'warn'), 550);
+      }
+
+      setProgress(nextProgress);
+      window.setTimeout(() => setAnimatingRowIdx(null), 950);
+    } finally {
+      setIsRunning(null);
+    }
+  }, [activePuzzle, currentCode, fnNameForLang, isRunning, progress, pushToast, stats]);
+
+  const latestAttempt = progress.attempts.at(-1) ?? null;
+  const inspectorResults = sampleResults ?? latestAttempt?.results ?? null;
+  const anyModalOpen = resultsOpen || statsOpen || archiveOpen || helpOpen;
+
+  const dailySaved =
+    mode === 'daily'
+      ? progress
+      : loadPuzzleProgress('daily', dailyInfo.dailyKey);
+  const dailyCompleted = dailySaved?.status === 'won';
+
+  return (
+    <div className="app-shell">
+      <a href="#puzzle-heading" className="skip-link visually-hidden">
+        Skip to puzzle
+      </a>
+
+      <HeaderBar
+        mode={mode}
+        dailyNumber={dailyInfo.dailyNumber}
+        dailyCompleted={Boolean(dailyCompleted)}
+        stats={stats}
+        isDark={isDark}
+        onSelectDaily={handleSelectDaily}
+        onOpenArchive={() => setArchiveOpen(true)}
+        onToggleSound={handleToggleSound}
+        onToggleTheme={handleToggleTheme}
+        onOpenStats={() => setStatsOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
+      />
+
+      <main className="workspace">
+        <ProblemPanel
+          puzzle={activePuzzle}
+          mode={mode}
+          dailyNumber={dailyInfo.dailyNumber}
+          attempts={progress.attempts}
+          status={progress.status}
+          elapsedSeconds={progress.elapsedSeconds}
+          hintsUnlocked={progress.hintsUnlocked}
+          selectedTestIdx={selectedTestIdx}
+          animatingRowIdx={animatingRowIdx}
+          shakeRowIdx={shakeRowIdx}
+          onSelectTest={setSelectedTestIdx}
+          onUnlockHint={handleUnlockHint}
+          onOpenResults={() => setResultsOpen(true)}
+        />
+
+        <section className="editor-pane" aria-label="Code editor and test runner">
+          <div className="editor-toolbar">
+            <div className="lang-switcher" role="group" aria-label="Programming language">
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  className={`lang-pill ${progress.language === lang ? 'is-active' : ''}`}
+                  aria-pressed={progress.language === lang}
+                  onClick={() => handleLanguageChange(lang)}
+                >
+                  {LANGUAGE_LABELS[lang]}
+                </button>
+              ))}
+            </div>
+
+            <div className="editor-toolbar__right">
+              {progress.language === 'python' && (
+                <span className={`runtime-badge runtime-badge--${pyStatus}`}>
+                  {pyStatus === 'loading' && (
+                    <>
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                      <span>Loading Py3…</span>
+                    </>
+                  )}
+                  {pyStatus === 'ready' && <span>Py3 Ready</span>}
+                  {pyStatus === 'error' && <span>Py3 Offline</span>}
+                  {pyStatus === 'idle' && <span>Py3 WASM</span>}
+                </span>
+              )}
+
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={handleResetStarter}
+                disabled={progress.status !== 'playing'}
+                aria-label="Reset code to starter template"
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="editor-frame">
+            <CodeEditor
+              value={currentCode}
+              language={progress.language}
+              isDark={isDark}
+              readOnly={progress.status !== 'playing'}
+              onChange={handleCodeChange}
+              onSubmitShortcut={handleSubmitAttempt}
+              onTestSamplesShortcut={handleTestSamples}
+            />
+          </div>
+
+          <div className="action-bar">
+            <div className="action-bar__left">
+              <button
+                type="button"
+                className="btn btn--subtle"
+                onClick={handleTestSamples}
+                disabled={isRunning !== null || progress.status !== 'playing'}
+              >
+                {isRunning === 'samples' ? (
+                  <Loader2 size={15} className="spin" aria-hidden="true" />
+                ) : (
+                  <Play size={15} aria-hidden="true" />
+                )}
+                <span>Test Samples</span>
+              </button>
+              <span className="shortcut-hint" aria-hidden="true">
+                Free · 2 samples
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={handleSubmitAttempt}
+              disabled={isRunning !== null || progress.status !== 'playing'}
+            >
+              {isRunning === 'submit' ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Send size={15} aria-hidden="true" />
+              )}
+              <span>
+                {progress.status === 'won'
+                  ? 'Solved!'
+                  : progress.status === 'lost'
+                    ? 'Out of Tries'
+                    : `Submit Attempt (${progress.attempts.length + 1}/${MAX_ATTEMPTS})`}
+              </span>
+            </button>
+          </div>
+
+          <TestInspector
+            tests={activePuzzle.tests}
+            selectedIdx={selectedTestIdx}
+            onSelect={setSelectedTestIdx}
+            latestResults={inspectorResults}
+            latestIsSampleRun={sampleResults !== null}
+            compileError={liveCompileError}
+            attempts={progress.attempts}
+            status={progress.status}
+          />
+        </section>
+      </main>
+
+      <ToastHost toasts={toasts} onDismiss={dismissToast} suppressed={anyModalOpen} />
+
+      <ResultsModal
+        open={resultsOpen}
+        onClose={() => setResultsOpen(false)}
+        puzzle={activePuzzle}
+        progress={progress}
+        stats={stats}
+        dailyNumber={dailyInfo.dailyNumber}
+        newlyEarnedBadges={newlyEarnedBadges}
+        onPlayRandomPractice={handlePickRandomPractice}
+        onRetryPractice={handleRetryPractice}
+      />
+
+      <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} stats={stats} />
+
+      <ArchiveModal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        puzzles={PUZZLES}
+        activePuzzleId={activePuzzle.id}
+        solvedIds={stats.solvedPuzzleIds}
+        dailyPuzzleId={dailyInfo.puzzle.id}
+        onSelectPuzzle={handleSelectPracticePuzzle}
+        onPickRandom={handlePickRandomPractice}
+      />
+
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+    </div>
+  );
+}

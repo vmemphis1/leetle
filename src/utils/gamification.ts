@@ -1,0 +1,320 @@
+import type {
+  BadgeId,
+  BadgeMeta,
+  Difficulty,
+  Language,
+  PlayerStats,
+  Puzzle,
+  PuzzleProgress,
+  XpBreakdown,
+} from '../types';
+import { formatDuration, getPreviousDateKey } from './daily';
+
+export const MAX_ATTEMPTS = 6;
+
+export interface RankTier {
+  title: string;
+  minXp: number;
+  icon: string;
+}
+
+export const RANK_TIERS: RankTier[] = [
+  { title: 'Script Kid', minXp: 0, icon: '🌱' },
+  { title: 'Loop Runner', minXp: 250, icon: '⚡' },
+  { title: 'Bit Shifter', minXp: 650, icon: '🧩' },
+  { title: 'Hash Slinger', minXp: 1300, icon: '🔥' },
+  { title: 'Tree Whisperer', minXp: 2300, icon: '🌿' },
+  { title: 'DP Wizard', minXp: 3800, icon: '✨' },
+  { title: 'Algo Grandmaster', minXp: 6000, icon: '👑' },
+];
+
+export const BADGES: Record<BadgeId, BadgeMeta> = {
+  one_shot: {
+    id: 'one_shot',
+    name: 'One-Shot Ace',
+    description: 'Solve a puzzle on Attempt 1/6',
+    icon: '🎯',
+  },
+  speed_demon: {
+    id: 'speed_demon',
+    name: 'Speed Demon',
+    description: 'Solve a puzzle in under 60 seconds',
+    icon: '⚡',
+  },
+  polyglot: {
+    id: 'polyglot',
+    name: 'Polyglot',
+    description: 'Solve puzzles in JS, TS, and Python',
+    icon: '🌍',
+  },
+  streak_3: {
+    id: 'streak_3',
+    name: 'On Fire',
+    description: 'Hit a 3-day Daily Leetle streak',
+    icon: '🔥',
+  },
+  purist: {
+    id: 'purist',
+    name: 'No-Hint Purist',
+    description: 'Solve a Medium or Hard puzzle with 0 hints',
+    icon: '🧠',
+  },
+  clutch_save: {
+    id: 'clutch_save',
+    name: 'Clutch Save',
+    description: 'Solve a puzzle on your final try (6/6)',
+    icon: '🛟',
+  },
+  decathlon: {
+    id: 'decathlon',
+    name: 'Decathlon',
+    description: 'Solve 10 different Leetle puzzles',
+    icon: '🏆',
+  },
+};
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+  python: 'Python',
+};
+
+const BASE_XP_BY_DIFFICULTY: Record<Difficulty, number> = {
+  Easy: 100,
+  Medium: 160,
+  Hard: 240,
+};
+
+export function getRankForXp(xp: number): {
+  current: RankTier;
+  next: RankTier | null;
+  progressPct: number;
+} {
+  let idx = 0;
+  for (let i = 0; i < RANK_TIERS.length; i++) {
+    if (xp >= RANK_TIERS[i].minXp) idx = i;
+  }
+  const current = RANK_TIERS[idx];
+  const next = RANK_TIERS[idx + 1] ?? null;
+  if (!next) {
+    return { current, next: null, progressPct: 100 };
+  }
+  const span = next.minXp - current.minXp;
+  const pct = Math.min(100, Math.max(0, Math.round(((xp - current.minXp) / span) * 100)));
+  return { current, next, progressPct: pct };
+}
+
+export function calculateXp(
+  puzzle: Puzzle,
+  attemptsUsed: number,
+  elapsedSeconds: number,
+  hintsUnlocked: number,
+  effectiveStreak: number,
+): XpBreakdown {
+  const base = BASE_XP_BY_DIFFICULTY[puzzle.difficulty];
+  const unusedAttempts = Math.max(0, MAX_ATTEMPTS - attemptsUsed);
+  const efficiency = unusedAttempts * 25;
+  const speed = elapsedSeconds <= puzzle.parSeconds ? 40 : 0;
+  const noHint = hintsUnlocked === 0 ? 30 : 0;
+  const streakMultiplier = Number(Math.min(2, 1 + Math.max(0, effectiveStreak - 1) * 0.1).toFixed(2));
+  const rawTotal = base + efficiency + speed + noHint;
+  const total = Math.round(rawTotal * streakMultiplier);
+  return {
+    base,
+    efficiency,
+    speed,
+    noHint,
+    streakMultiplier,
+    total,
+  };
+}
+
+export function createInitialStats(): PlayerStats {
+  return {
+    xp: 0,
+    totalSolved: 0,
+    totalPlayed: 0,
+    dailyStreak: 0,
+    maxStreak: 0,
+    lastDailySolvedKey: null,
+    guessDistribution: [0, 0, 0, 0, 0, 0],
+    languagesSolved: [],
+    solvedPuzzleIds: [],
+    badges: [],
+    soundEnabled: true,
+  };
+}
+
+export function applyCompletedGameToStats(
+  stats: PlayerStats,
+  puzzle: Puzzle,
+  progress: PuzzleProgress,
+): { nextStats: PlayerStats; xpBreakdown?: XpBreakdown; newBadges: BadgeId[] } {
+  const next: PlayerStats = {
+    ...stats,
+    guessDistribution: [...stats.guessDistribution] as PlayerStats['guessDistribution'],
+    languagesSolved: [...stats.languagesSolved],
+    solvedPuzzleIds: [...stats.solvedPuzzleIds],
+    badges: [...stats.badges],
+  };
+
+  next.totalPlayed += 1;
+
+  if (progress.status !== 'won') {
+    if (progress.mode === 'daily') {
+      next.dailyStreak = 0;
+    }
+    return { nextStats: next, newBadges: [] };
+  }
+
+  const attemptsUsed = progress.attempts.length;
+  const lang = progress.attempts.at(-1)?.language ?? progress.language;
+
+  next.totalSolved += 1;
+  if (attemptsUsed >= 1 && attemptsUsed <= MAX_ATTEMPTS) {
+    next.guessDistribution[attemptsUsed - 1] += 1;
+  }
+
+  if (!next.languagesSolved.includes(lang)) {
+    next.languagesSolved.push(lang);
+  }
+  if (!next.solvedPuzzleIds.includes(puzzle.id)) {
+    next.solvedPuzzleIds.push(puzzle.id);
+  }
+
+  // Update daily streak if this is today's daily
+  if (progress.mode === 'daily' && progress.dailyKey) {
+    if (next.lastDailySolvedKey === progress.dailyKey) {
+      // Already counted today
+    } else if (next.lastDailySolvedKey === getPreviousDateKey(progress.dailyKey)) {
+      next.dailyStreak += 1;
+      next.lastDailySolvedKey = progress.dailyKey;
+    } else {
+      next.dailyStreak = 1;
+      next.lastDailySolvedKey = progress.dailyKey;
+    }
+    next.maxStreak = Math.max(next.maxStreak, next.dailyStreak);
+  }
+
+  const xpBreakdown = calculateXp(
+    puzzle,
+    attemptsUsed,
+    progress.elapsedSeconds,
+    progress.hintsUnlocked,
+    Math.max(1, next.dailyStreak),
+  );
+  next.xp += xpBreakdown.total;
+
+  // Evaluate newly earned badges
+  const candidateBadges: BadgeId[] = [];
+  if (attemptsUsed === 1) candidateBadges.push('one_shot');
+  if (progress.elapsedSeconds <= 60) candidateBadges.push('speed_demon');
+  if (
+    next.languagesSolved.includes('javascript') &&
+    next.languagesSolved.includes('typescript') &&
+    next.languagesSolved.includes('python')
+  ) {
+    candidateBadges.push('polyglot');
+  }
+  if (next.dailyStreak >= 3) candidateBadges.push('streak_3');
+  if ((puzzle.difficulty === 'Medium' || puzzle.difficulty === 'Hard') && progress.hintsUnlocked === 0) {
+    candidateBadges.push('purist');
+  }
+  if (attemptsUsed === MAX_ATTEMPTS) candidateBadges.push('clutch_save');
+  if (next.solvedPuzzleIds.length >= 10) candidateBadges.push('decathlon');
+
+  const newBadges: BadgeId[] = [];
+  for (const id of candidateBadges) {
+    if (!next.badges.includes(id)) {
+      next.badges.push(id);
+      newBadges.push(id);
+    }
+  }
+
+  return { nextStats: next, xpBreakdown, newBadges };
+}
+
+export function buildShareText(
+  puzzle: Puzzle,
+  progress: PuzzleProgress,
+  stats: PlayerStats,
+  dailyNumber?: number,
+): string {
+  const headerTag =
+    progress.mode === 'daily' && dailyNumber
+      ? `LEETLE #${dailyNumber}`
+      : `LEETLE Practice #${puzzle.number}`;
+  const score = progress.status === 'won' ? `${progress.attempts.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
+  const lang = LANGUAGE_LABELS[progress.attempts.at(-1)?.language ?? progress.language];
+
+  const rows = progress.attempts
+    .map((attempt) =>
+      attempt.results
+        .map((r) => (r.state === 'pass' ? '🟩' : r.state === 'close' ? '🟨' : '⬛'))
+        .join(''),
+    )
+    .join('\n');
+
+  const streakPart = stats.dailyStreak > 0 ? ` • 🔥 ${stats.dailyStreak}` : '';
+  const xpPart = progress.xpEarned ? ` • ⚡ +${progress.xpEarned} XP` : '';
+
+  return `${headerTag} — ${puzzle.title}\n${score} (${lang}) • ${formatDuration(progress.elapsedSeconds)}${streakPart}${xpPart}\n\n${rows}`;
+}
+
+const STATS_KEY = 'leetle:stats:v1';
+const PROGRESS_PREFIX = 'leetle:progress:v1:';
+
+export function loadPlayerStats(): PlayerStats {
+  try {
+    const raw = localStorage.getItem(STATS_KEY);
+    if (!raw) return createInitialStats();
+    const parsed = JSON.parse(raw) as Partial<PlayerStats>;
+    return {
+      ...createInitialStats(),
+      ...parsed,
+      guessDistribution:
+        Array.isArray(parsed.guessDistribution) && parsed.guessDistribution.length === 6
+          ? (parsed.guessDistribution as PlayerStats['guessDistribution'])
+          : [0, 0, 0, 0, 0, 0],
+    };
+  } catch {
+    return createInitialStats();
+  }
+}
+
+export function savePlayerStats(stats: PlayerStats): void {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota / private mode failures
+  }
+}
+
+export function getProgressStorageKey(mode: 'daily' | 'practice', idOrDate: string): string {
+  return `${PROGRESS_PREFIX}${mode}:${idOrDate}`;
+}
+
+export function loadPuzzleProgress(
+  mode: 'daily' | 'practice',
+  idOrDate: string,
+): PuzzleProgress | null {
+  try {
+    const raw = localStorage.getItem(getProgressStorageKey(mode, idOrDate));
+    if (!raw) return null;
+    return JSON.parse(raw) as PuzzleProgress;
+  } catch {
+    return null;
+  }
+}
+
+export function savePuzzleProgress(
+  mode: 'daily' | 'practice',
+  idOrDate: string,
+  progress: PuzzleProgress,
+): void {
+  try {
+    localStorage.setItem(getProgressStorageKey(mode, idOrDate), JSON.stringify(progress));
+  } catch {
+    // Ignore storage failures
+  }
+}

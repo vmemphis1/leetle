@@ -1,0 +1,235 @@
+import type { Language, PythonRuntimeStatus, RunnerResponse, TestCase } from '../types';
+
+export async function transpileTypeScript(code: string): Promise<string> {
+  const { transform } = await import('sucrase');
+  const result = transform(code, {
+    transforms: ['typescript'],
+    disableESTransforms: true,
+  });
+  return result.code;
+}
+
+class CodeRunner {
+  private jsWorker: Worker | null = null;
+  private pyWorker: Worker | null = null;
+  private pyStatus: PythonRuntimeStatus = 'idle';
+  private pyListeners = new Set<(status: PythonRuntimeStatus) => void>();
+  private nextRunId = 1;
+
+  onPythonStatusChange(listener: (status: PythonRuntimeStatus) => void): () => void {
+    this.pyListeners.add(listener);
+    listener(this.pyStatus);
+    return () => {
+      this.pyListeners.delete(listener);
+    };
+  }
+
+  private setPythonStatus(status: PythonRuntimeStatus) {
+    this.pyStatus = status;
+    for (const listener of this.pyListeners) {
+      listener(status);
+    }
+  }
+
+  private getJsWorker(): Worker {
+    if (!this.jsWorker) {
+      this.jsWorker = new Worker(new URL('./jsWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+    }
+    return this.jsWorker;
+  }
+
+  private resetJsWorker() {
+    if (this.jsWorker) {
+      this.jsWorker.terminate();
+      this.jsWorker = null;
+    }
+  }
+
+  private getPyWorker(): Worker {
+    if (!this.pyWorker) {
+      this.pyWorker = new Worker(new URL('./pyWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+      this.pyWorker.addEventListener('message', (event: MessageEvent<{ type?: string; status?: PythonRuntimeStatus }>) => {
+        if (event.data?.type === 'status' && event.data.status) {
+          this.setPythonStatus(event.data.status);
+        }
+      });
+    }
+    return this.pyWorker;
+  }
+
+  private resetPyWorker() {
+    if (this.pyWorker) {
+      this.pyWorker.terminate();
+      this.pyWorker = null;
+    }
+    this.setPythonStatus('idle');
+  }
+
+  warmupPython(): void {
+    if (this.pyStatus === 'ready' || this.pyStatus === 'loading') return;
+    const worker = this.getPyWorker();
+    worker.postMessage({ type: 'warmup' });
+  }
+
+  async run(
+    language: Language,
+    code: string,
+    functionName: string,
+    tests: TestCase[],
+  ): Promise<RunnerResponse> {
+    const minimalTests = tests.map((t) => ({ id: t.id, input: t.input }));
+
+    if (language === 'typescript') {
+      let transpiled: string;
+      try {
+        transpiled = await transpileTypeScript(code);
+      } catch (err) {
+        const message = err instanceof Error ? `TypeScript ${err.message}` : String(err);
+        return {
+          compileError: message,
+          executions: [],
+          totalMs: 0,
+        };
+      }
+      return this.runInJsWorker(transpiled, functionName, minimalTests);
+    }
+
+    if (language === 'javascript') {
+      return this.runInJsWorker(code, functionName, minimalTests);
+    }
+
+    return this.runInPyWorker(code, functionName, minimalTests);
+  }
+
+  private runInJsWorker(
+    code: string,
+    functionName: string,
+    tests: Array<{ id: string; input: unknown[] }>,
+  ): Promise<RunnerResponse> {
+    const worker = this.getJsWorker();
+    const runId = this.nextRunId++;
+    const timeoutMs = 2500;
+    const { promise, resolve } = Promise.withResolvers<RunnerResponse>();
+
+    let settled = false;
+
+    const cleanup = () => {
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      window.clearTimeout(timer);
+    };
+
+    const onMessage = (event: MessageEvent<RunnerResponse & { runId: number }>) => {
+      if (event.data.runId !== runId || settled) return;
+      settled = true;
+      cleanup();
+      resolve({
+        compileError: event.data.compileError,
+        executions: event.data.executions,
+        totalMs: event.data.totalMs,
+      });
+    };
+
+    const onError = (err: ErrorEvent) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.resetJsWorker();
+      resolve({
+        compileError: err.message || 'Worker execution error',
+        executions: [],
+        totalMs: 0,
+      });
+    };
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.resetJsWorker();
+      resolve({
+        compileError: 'Time Limit Exceeded (>2.5s) — check for infinite loops or slow recursion.',
+        executions: [],
+        totalMs: timeoutMs,
+      });
+    }, timeoutMs);
+
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ runId, code, functionName, tests });
+
+    return promise;
+  }
+
+  private runInPyWorker(
+    code: string,
+    functionName: string,
+    tests: Array<{ id: string; input: unknown[] }>,
+  ): Promise<RunnerResponse> {
+    const worker = this.getPyWorker();
+    const runId = this.nextRunId++;
+    // Allow extra time on first boot while Pyodide WASM downloads (~25s ceiling), 4.5s once warm
+    const timeoutMs = this.pyStatus === 'ready' ? 4500 : 28000;
+    const { promise, resolve } = Promise.withResolvers<RunnerResponse>();
+
+    let settled = false;
+
+    const cleanup = () => {
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      window.clearTimeout(timer);
+    };
+
+    const onMessage = (
+      event: MessageEvent<RunnerResponse & { type?: string; runId?: number }>,
+    ) => {
+      if (event.data?.type !== 'result' || event.data.runId !== runId || settled) return;
+      settled = true;
+      cleanup();
+      resolve({
+        compileError: event.data.compileError,
+        executions: event.data.executions,
+        totalMs: event.data.totalMs,
+      });
+    };
+
+    const onError = (err: ErrorEvent) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.resetPyWorker();
+      resolve({
+        compileError: err.message || 'Python worker crashed',
+        executions: [],
+        totalMs: 0,
+      });
+    };
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      this.resetPyWorker();
+      resolve({
+        compileError:
+          this.pyStatus === 'ready'
+            ? 'Time Limit Exceeded (>4.5s) — check for infinite loops.'
+            : 'Python WebAssembly timed out while loading. Check your internet connection and retry.',
+        executions: [],
+        totalMs: timeoutMs,
+      });
+    }, timeoutMs);
+
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ type: 'run', runId, code, functionName, tests });
+
+    return promise;
+  }
+}
+
+export const codeRunner = new CodeRunner();
