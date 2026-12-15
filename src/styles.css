@@ -1054,11 +1054,6 @@
     flex-wrap: wrap;
   }
 
-  .inspector__clue-note {
-    font-size: 0.76rem;
-    color: var(--text-secondary);
-  }
-
   .inspector__error {
     padding: 10px 12px;
     border-radius: var(--radius-sm);

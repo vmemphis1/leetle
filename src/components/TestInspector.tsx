@@ -142,9 +142,6 @@ export function TestInspector({
                     <code className="inspector__v">{activeResult.actualDisplay}</code>
                   </div>
                 )}
-                <p className="inspector__clue-note">
-                  One more miss on this test unlocks the exact input &amp; expected output.
-                </p>
               </div>
             )}
 
