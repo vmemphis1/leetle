@@ -21,7 +21,7 @@ const FEED_PATH = resolve(ROOT_DIR, 'public/daily-puzzles.json');
 const MAX_STORED_DAYS = 60;
 
 const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 const SUPPORTED_SCALAR_TYPES = new Set([
   'integer',
@@ -292,11 +292,20 @@ async function generateWithGemini(prompt) {
   }
 
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  const rawText = parts
+    .filter((p) => !p.thought && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
+  if (!rawText) {
     throw new Error('Gemini API returned empty content.');
   }
-  return JSON.parse(text);
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  return JSON.parse(cleaned);
 }
 
 function canonicalSortKey(item) {
