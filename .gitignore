@@ -3,4 +3,5 @@ dist
 .firebase
 firebase-debug.log
 *.log
+*.tsbuildinfo
 .DS_Store
