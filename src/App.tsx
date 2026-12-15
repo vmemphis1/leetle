@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Play, RotateCcw, Send } from 'lucide-react';
+import { Loader2, RotateCcw, Send } from 'lucide-react';
 import { PUZZLES } from './data/puzzles';
 import { evaluateTestResults } from './engine/evaluator';
 import { codeRunner } from './engine/runner';
@@ -11,7 +11,6 @@ import type {
   Puzzle,
   PuzzleProgress,
   PythonRuntimeStatus,
-  TestRunResult,
 } from './types';
 import {
   type DailyPuzzleFeed,
@@ -29,7 +28,6 @@ import {
   savePuzzleProgress,
 } from './utils/gamification';
 import { launchConfetti } from './utils/confetti';
-import { soundEngine } from './utils/sound';
 import { ArchiveModal } from './components/ArchiveModal';
 import { CodeEditor } from './components/CodeEditor';
 import { HeaderBar } from './components/HeaderBar';
@@ -89,11 +87,7 @@ export function App() {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [activePuzzleId, setActivePuzzleId] = useState<string>(dailyInfo.puzzle.id);
-  const [stats, setStats] = useState<PlayerStats>(() => {
-    const loaded = loadPlayerStats();
-    soundEngine.enabled = loaded.soundEnabled;
-    return loaded;
-  });
+  const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
 
   const activePuzzle = useMemo(
     () => allPuzzles.find((p) => p.id === activePuzzleId) ?? dailyInfo.puzzle,
@@ -143,9 +137,8 @@ export function App() {
   }, []);
 
   const [selectedTestIdx, setSelectedTestIdx] = useState(0);
-  const [sampleResults, setSampleResults] = useState<TestRunResult[] | null>(null);
   const [liveCompileError, setLiveCompileError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState<'samples' | 'submit' | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
   const [animatingRowIdx, setAnimatingRowIdx] = useState<number | null>(null);
   const [shakeRowIdx, setShakeRowIdx] = useState<number | null>(null);
   const [pyStatus, setPyStatus] = useState<PythonRuntimeStatus>('idle');
@@ -216,7 +209,6 @@ export function App() {
   // Save player stats whenever they update
   useEffect(() => {
     savePlayerStats(stats);
-    soundEngine.enabled = stats.soundEnabled;
   }, [stats]);
 
   // Elapsed timer while playing (pauses when tab is hidden)
@@ -250,7 +242,6 @@ export function App() {
       setActivePuzzleId(puzzle.id);
       setProgress(loaded);
       setSelectedTestIdx(0);
-      setSampleResults(null);
       setLiveCompileError(null);
       setAnimatingRowIdx(null);
       setShakeRowIdx(null);
@@ -284,7 +275,6 @@ export function App() {
     if (mode !== 'practice') return;
     const fresh = createFreshProgress(activePuzzle, 'practice', progress.language);
     setProgress(fresh);
-    setSampleResults(null);
     setLiveCompileError(null);
     setSelectedTestIdx(0);
     setResultsOpen(false);
@@ -315,7 +305,6 @@ export function App() {
       },
     }));
     setLiveCompileError(null);
-    setSampleResults(null);
   };
 
   const handleResetStarter = () => {
@@ -358,13 +347,8 @@ export function App() {
     setIsDark(getEffectiveDark());
   };
 
-  const handleToggleSound = () => {
-    setStats((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-  };
-
   const handleUnlockHint = () => {
     if (progress.hintsUnlocked >= activePuzzle.hints.length) return;
-    soundEngine.playHint();
     setProgress((prev) => ({
       ...prev,
       hintsUnlocked: Math.min(activePuzzle.hints.length, prev.hintsUnlocked + 1),
@@ -376,54 +360,12 @@ export function App() {
       ? activePuzzle.pythonFunctionName
       : activePuzzle.functionName;
 
-  const handleTestSamples = useCallback(async () => {
-    if (isRunning || progress.status !== 'playing') return;
-    setIsRunning('samples');
-    setLiveCompileError(null);
-    const sampleTests = activePuzzle.tests.filter((t) => !t.hidden);
-
-    try {
-      const response = await codeRunner.run(
-        progress.language,
-        currentCode,
-        fnNameForLang,
-        sampleTests,
-      );
-      const evaluated = evaluateTestResults(
-        sampleTests,
-        response.executions,
-        activePuzzle.compareMode,
-        response.compileError,
-      );
-      setSampleResults(evaluated);
-      setLiveCompileError(response.compileError ?? null);
-
-      if (response.compileError) {
-        soundEngine.playError();
-        pushToast('Check syntax error in output panel.', 'warn');
-      } else {
-        const passedCount = evaluated.filter((r) => r.state === 'pass').length;
-        const firstFailIdx = evaluated.findIndex((r) => r.state !== 'pass');
-        if (firstFailIdx >= 0) setSelectedTestIdx(firstFailIdx);
-        pushToast(
-          passedCount === sampleTests.length
-            ? `Samples passed (${passedCount}/${sampleTests.length})! Ready to Submit Attempt.`
-            : `Samples: ${passedCount}/${sampleTests.length} passed.`,
-          passedCount === sampleTests.length ? 'success' : 'info',
-        );
-      }
-    } finally {
-      setIsRunning(null);
-    }
-  }, [activePuzzle, currentCode, fnNameForLang, isRunning, progress.language, progress.status, pushToast]);
-
   const handleSubmitAttempt = useCallback(async () => {
     if (isRunning || progress.status !== 'playing') return;
     if (progress.attempts.length >= MAX_ATTEMPTS) return;
 
-    setIsRunning('submit');
+    setIsRunning(true);
     setLiveCompileError(null);
-    setSampleResults(null);
 
     try {
       const response = await codeRunner.run(
@@ -436,7 +378,6 @@ export function App() {
       // Syntax/compile errors don't consume an attempt — they shake the active row so players fix typos fairly!
       if (response.compileError) {
         setLiveCompileError(response.compileError);
-        soundEngine.playError();
         const rowIdx = progress.attempts.length;
         setShakeRowIdx(rowIdx);
         window.setTimeout(() => setShakeRowIdx(null), 500);
@@ -469,7 +410,6 @@ export function App() {
 
       const rowIndex = attemptNumber - 1;
       setAnimatingRowIdx(rowIndex);
-      evaluated.forEach((r, idx) => soundEngine.playTileFlip(r.state, idx));
 
       const firstNonPass = evaluated.findIndex((r) => r.state !== 'pass');
       if (firstNonPass >= 0) {
@@ -496,7 +436,6 @@ export function App() {
         setNewlyEarnedBadges(outcome.newBadges);
 
         if (nextStatus === 'won') {
-          soundEngine.playVictory();
           window.setTimeout(() => launchConfetti(), 560);
         }
         window.setTimeout(() => setResultsOpen(true), 880);
@@ -513,12 +452,12 @@ export function App() {
       setProgress(nextProgress);
       window.setTimeout(() => setAnimatingRowIdx(null), 950);
     } finally {
-      setIsRunning(null);
+      setIsRunning(false);
     }
   }, [activePuzzle, currentCode, fnNameForLang, isRunning, progress, pushToast, stats]);
 
   const latestAttempt = progress.attempts.at(-1) ?? null;
-  const inspectorResults = sampleResults ?? latestAttempt?.results ?? null;
+  const inspectorResults = latestAttempt?.results ?? null;
   const anyModalOpen = resultsOpen || statsOpen || archiveOpen;
 
   const dailySaved =
@@ -541,7 +480,6 @@ export function App() {
         isDark={isDark}
         onSelectDaily={handleSelectDaily}
         onOpenArchive={() => setArchiveOpen(true)}
-        onToggleSound={handleToggleSound}
         onToggleTheme={handleToggleTheme}
         onOpenStats={() => setStatsOpen(true)}
       />
@@ -612,32 +550,17 @@ export function App() {
               readOnly={progress.status !== 'playing'}
               onChange={handleCodeChange}
               onSubmitShortcut={handleSubmitAttempt}
-              onTestSamplesShortcut={handleTestSamples}
             />
           </div>
 
           <div className="action-bar">
             <button
               type="button"
-              className="btn btn--subtle"
-              onClick={handleTestSamples}
-              disabled={isRunning !== null || progress.status !== 'playing'}
-            >
-              {isRunning === 'samples' ? (
-                <Loader2 size={15} className="spin" aria-hidden="true" />
-              ) : (
-                <Play size={15} aria-hidden="true" />
-              )}
-              <span>Test Samples</span>
-            </button>
-
-            <button
-              type="button"
               className="btn btn--primary"
               onClick={handleSubmitAttempt}
-              disabled={isRunning !== null || progress.status !== 'playing'}
+              disabled={isRunning || progress.status !== 'playing'}
             >
-              {isRunning === 'submit' ? (
+              {isRunning ? (
                 <Loader2 size={15} className="spin" aria-hidden="true" />
               ) : (
                 <Send size={15} aria-hidden="true" />
@@ -657,7 +580,6 @@ export function App() {
             selectedIdx={selectedTestIdx}
             onSelect={setSelectedTestIdx}
             latestResults={inspectorResults}
-            latestIsSampleRun={sampleResults !== null}
             compileError={liveCompileError}
             attempts={progress.attempts}
             status={progress.status}

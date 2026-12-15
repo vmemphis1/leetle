@@ -32,15 +32,8 @@ export function WordleGrid({
 }: WordleGridProps) {
   const activeRow = status === 'playing' ? attempts.length : -1;
 
-  // Determine whether a hidden column has been probed at least once
-  const probedCount = (colIdx: number) => {
-    let misses = 0;
-    for (const att of attempts) {
-      const r = att.results[colIdx];
-      if (r && r.state !== 'pass') misses++;
-    }
-    return misses;
-  };
+  // All 5 test cases start locked until probed by an attempt
+  const isUnlocked = status !== 'playing' || attempts.length > 0;
 
   return (
     <section className="wordle-board" aria-label="Attempt grid">
@@ -50,7 +43,6 @@ export function WordleGrid({
         </span>
         {tests.map((tc, colIdx) => {
           const isSelected = selectedTestIdx === colIdx;
-          const unlocked = !tc.hidden || status !== 'playing' || probedCount(colIdx) > 0;
           return (
             <button
               key={tc.id}
@@ -58,15 +50,14 @@ export function WordleGrid({
               className={`wordle-col-head ${isSelected ? 'is-selected' : ''}`}
               onClick={() => onSelectTest(colIdx)}
               aria-pressed={isSelected}
-              aria-label={`Inspect ${tc.label}${tc.hidden && !unlocked ? ' (hidden)' : ''}`}
+              aria-label={`Inspect test ${colIdx + 1}${!isUnlocked ? ' (locked)' : ''}`}
             >
               <span>{COL_SHORT[colIdx]}</span>
-              {tc.hidden &&
-                (unlocked ? (
-                  <LockOpen size={11} aria-hidden="true" className="wordle-col-head__lock is-open" />
-                ) : (
-                  <Lock size={11} aria-hidden="true" className="wordle-col-head__lock" />
-                ))}
+              {isUnlocked ? (
+                <LockOpen size={11} aria-hidden="true" className="wordle-col-head__lock is-open" />
+              ) : (
+                <Lock size={11} aria-hidden="true" className="wordle-col-head__lock" />
+              )}
             </button>
           );
         })}
@@ -101,7 +92,7 @@ export function WordleGrid({
                     className={`wordle-tile wordle-tile--${state} ${isSelected ? 'is-col-selected' : ''} ${isAnimating ? 'is-flipping' : ''}`}
                     style={{ '--tile-delay': `${colIdx * 115}ms` } as React.CSSProperties}
                     onClick={() => onSelectTest(colIdx)}
-                    aria-label={`Attempt ${rowIdx + 1}, ${tc.label}: ${stateLabel(state)}`}
+                    aria-label={`Attempt ${rowIdx + 1}, Test ${colIdx + 1}: ${stateLabel(state)}`}
                   >
                     {state === 'pass' && <Check size={18} strokeWidth={3} aria-hidden="true" />}
                     {state === 'close' && <Minus size={18} strokeWidth={3} aria-hidden="true" />}

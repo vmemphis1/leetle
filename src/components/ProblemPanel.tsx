@@ -88,22 +88,6 @@ export function ProblemPanel({
       <div className="problem-brief">
         <p className="problem-description">{renderInlineCode(puzzle.description)}</p>
 
-        <div className="problem-examples">
-          {puzzle.tests.slice(0, 2).map((tc, idx) => (
-            <button
-              key={tc.id}
-              type="button"
-              className={`example-card ${selectedTestIdx === idx ? 'is-selected' : ''}`}
-              onClick={() => onSelectTest(idx)}
-            >
-              <span className="example-card__label">{tc.label}</span>
-              <code className="example-card__io">
-                {tc.inputDisplay} → <strong>{tc.expectedDisplay}</strong>
-              </code>
-            </button>
-          ))}
-        </div>
-
         <details className="disclosure">
           <summary className="disclosure__summary">Constraints</summary>
           <ul className="constraints-list">

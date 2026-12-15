@@ -109,7 +109,6 @@ export interface PlayerStats {
   languagesSolved: Language[];
   solvedPuzzleIds: string[];
   badges: BadgeId[];
-  soundEnabled: boolean;
 }
 
 export interface RawTestExecution {

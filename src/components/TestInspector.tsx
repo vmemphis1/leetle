@@ -6,20 +6,23 @@ interface TestInspectorProps {
   selectedIdx: number;
   onSelect: (index: number) => void;
   latestResults: TestRunResult[] | null;
-  latestIsSampleRun: boolean;
   compileError: string | null;
   attempts: AttemptRecord[];
   status: 'playing' | 'won' | 'lost';
 }
 
-const SHORT_TAB_LABELS = ['Sample 1', 'Sample 2', 'Edge', 'Tricky', 'Stress'];
+const SHORT_TAB_LABELS = ['Case 1', 'Case 2', 'Edge', 'Tricky', 'Stress'];
+
+function displayCaseTitle(label: string, idx: number): string {
+  if (/^sample\s+\d+$/i.test(label)) return `Case ${idx + 1}`;
+  return label;
+}
 
 export function TestInspector({
   tests,
   selectedIdx,
   onSelect,
   latestResults,
-  latestIsSampleRun,
   compileError,
   attempts,
   status,
@@ -27,9 +30,9 @@ export function TestInspector({
   const activeTest = tests[selectedIdx];
   const activeResult = latestResults?.find((r) => r.testId === activeTest.id) ?? null;
 
-  // Fog of War reveal logic for hidden tests:
-  // 0 misses while playing -> fully locked
-  // 1 miss -> clue + failure category unlocked
+  // All 5 test cases use Wordle Fog-of-War:
+  // 0 attempts while playing -> fully locked
+  // 1 miss -> clue + your output unlocked
   // 2+ misses OR passed OR game over -> full input & expected unlocked
   let missCount = 0;
   let everPassed = false;
@@ -41,7 +44,7 @@ export function TestInspector({
   }
 
   const revealLevel: 'full' | 'clue' | 'locked' =
-    !activeTest.hidden || status !== 'playing' || everPassed || missCount >= 2
+    status !== 'playing' || everPassed || missCount >= 2
       ? 'full'
       : missCount === 1
         ? 'clue'
@@ -69,10 +72,8 @@ export function TestInspector({
                   <Minus size={12} strokeWidth={3} />
                 ) : res?.state === 'fail' ? (
                   <X size={12} strokeWidth={3} />
-                ) : tc.hidden ? (
-                  <Lock size={11} />
                 ) : (
-                  idx + 1
+                  <Lock size={11} />
                 )}
               </span>
               <span>{SHORT_TAB_LABELS[idx] ?? tc.label}</span>
@@ -93,10 +94,9 @@ export function TestInspector({
           <>
             <div className="inspector__meta">
               <div className="inspector__meta-left">
-                <span className="inspector__case-title">{activeTest.label}</span>
-                {latestIsSampleRun && activeTest.hidden && !activeResult && (
-                  <span className="pill pill--muted">Not run during Sample Test</span>
-                )}
+                <span className="inspector__case-title">
+                  {displayCaseTitle(activeTest.label, selectedIdx)}
+                </span>
                 {activeResult && (
                   <span className={`pill pill--${activeResult.state}`}>
                     {activeResult.state === 'pass'

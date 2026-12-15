@@ -141,7 +141,6 @@ export function createInitialStats(): PlayerStats {
     languagesSolved: [],
     solvedPuzzleIds: [],
     badges: [],
-    soundEnabled: true,
   };
 }
 

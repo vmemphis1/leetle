@@ -1,4 +1,4 @@
-import { Flame, Library, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Library, Moon, Sun } from 'lucide-react';
 import type { PlayerStats } from '../types';
 import { getRankForXp } from '../utils/gamification';
 
@@ -10,7 +10,6 @@ interface HeaderBarProps {
   isDark: boolean;
   onSelectDaily: () => void;
   onOpenArchive: () => void;
-  onToggleSound: () => void;
   onToggleTheme: () => void;
   onOpenStats: () => void;
 }
@@ -23,7 +22,6 @@ export function HeaderBar({
   isDark,
   onSelectDaily,
   onOpenArchive,
-  onToggleSound,
   onToggleTheme,
   onOpenStats,
 }: HeaderBarProps) {
@@ -78,20 +76,6 @@ export function HeaderBar({
             ·
           </span>
           <span className="stat-chip__xp">{stats.xp} XP</span>
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onToggleSound}
-          aria-pressed={stats.soundEnabled}
-          aria-label={stats.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-        >
-          {stats.soundEnabled ? (
-            <Volume2 size={17} aria-hidden="true" />
-          ) : (
-            <VolumeX size={17} aria-hidden="true" />
-          )}
         </button>
 
         <button

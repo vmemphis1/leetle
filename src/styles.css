@@ -703,49 +703,6 @@
     }
   }
 
-  .problem-examples {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  .example-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    text-align: start;
-    padding: 9px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
-    background-color: var(--surface-subtle);
-    cursor: pointer;
-    transition: border-color 140ms ease;
-
-    &:hover,
-    &.is-selected {
-      border-color: var(--accent-blue);
-    }
-  }
-
-  .example-card__label {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .example-card__io {
-    font-size: 0.8rem;
-    color: var(--text-primary);
-    word-break: break-word;
-
-    & strong {
-      color: var(--accent-green);
-    }
-  }
-
   .disclosure {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
@@ -908,12 +865,11 @@
   .action-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 10px;
     padding: 10px 14px;
     border-block-end: 1px solid var(--border-subtle);
     background-color: var(--surface-card);
-    flex-wrap: nowrap;
   }
 
   /* Test Case Inspector Tray */

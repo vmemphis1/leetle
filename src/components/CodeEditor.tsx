@@ -35,7 +35,6 @@ interface CodeEditorProps {
   readOnly?: boolean;
   onChange: (nextCode: string) => void;
   onSubmitShortcut: () => void;
-  onTestSamplesShortcut: () => void;
 }
 
 const lightHighlight = HighlightStyle.define([
@@ -132,7 +131,6 @@ export function CodeEditor({
   readOnly = false,
   onChange,
   onSubmitShortcut,
-  onTestSamplesShortcut,
 }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -140,8 +138,8 @@ export function CodeEditor({
   const themeCompartment = useRef(new Compartment());
   const readOnlyCompartment = useRef(new Compartment());
 
-  const callbacksRef = useRef({ onChange, onSubmitShortcut, onTestSamplesShortcut });
-  callbacksRef.current = { onChange, onSubmitShortcut, onTestSamplesShortcut };
+  const callbacksRef = useRef({ onChange, onSubmitShortcut });
+  callbacksRef.current = { onChange, onSubmitShortcut };
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -151,13 +149,6 @@ export function CodeEditor({
         key: 'Mod-Enter',
         run: () => {
           callbacksRef.current.onSubmitShortcut();
-          return true;
-        },
-      },
-      {
-        key: 'Mod-Shift-Enter',
-        run: () => {
-          callbacksRef.current.onTestSamplesShortcut();
           return true;
         },
       },
