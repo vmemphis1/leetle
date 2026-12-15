@@ -31,6 +31,15 @@
             "value": "no-cache"
           }
         ]
+      },
+      {
+        "source": "/daily-puzzles.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       }
     ],
     "cleanUrls": true,

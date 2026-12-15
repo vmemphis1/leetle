@@ -916,19 +916,6 @@
     flex-wrap: nowrap;
   }
 
-  .action-bar__left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-inline-size: 0;
-  }
-
-  .shortcut-hint {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-
   /* Test Case Inspector Tray */
   .inspector {
     display: flex;
@@ -1240,8 +1227,7 @@
 
   .results-stack,
   .stats-stack,
-  .archive-stack,
-  .help-stack {
+  .archive-stack {
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -1517,7 +1503,7 @@
     flex-shrink: 0;
   }
 
-  .badge-pill.is-locked .badge-pill__icon {
+  &.is-locked .badge-pill__icon {
     color: var(--text-muted);
   }
 
@@ -1646,53 +1632,6 @@
     block-size: 8px;
     border-radius: 999px;
     border: 1.5px solid var(--border-strong);
-  }
-
-  /* Help modal */
-  .help-steps {
-    padding-inline-start: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 0.88rem;
-    color: var(--text-secondary);
-  }
-
-  .help-legend {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .legend-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    & strong {
-      font-size: 0.84rem;
-    }
-
-    & p {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-    }
-  }
-
-  .legend-tile {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 32px;
-    block-size: 32px;
-    border-radius: 7px;
-    color: #ffffff;
-    flex-shrink: 0;
-  }
-
-  .help-shortcuts p {
-    font-size: 0.84rem;
-    color: var(--text-secondary);
-    line-height: 1.55;
   }
 
   /* Popover manual toasts per Modern Web Guidance */
@@ -1842,12 +1781,6 @@
   .mode-switch__btn,
   .lang-pill {
     min-block-size: 42px;
-  }
-}
-
-@media (max-width: 1140px) {
-  .shortcut-hint {
-    display: none;
   }
 }
 

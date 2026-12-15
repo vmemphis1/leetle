@@ -13,7 +13,12 @@ import type {
   PythonRuntimeStatus,
   TestRunResult,
 } from './types';
-import { getDailyPuzzle } from './utils/daily';
+import {
+  type DailyPuzzleFeed,
+  loadDailyFeed,
+  mergePuzzleBank,
+  resolveDailyPuzzle,
+} from './utils/daily';
 import {
   applyCompletedGameToStats,
   LANGUAGE_LABELS,
@@ -28,7 +33,6 @@ import { soundEngine } from './utils/sound';
 import { ArchiveModal } from './components/ArchiveModal';
 import { CodeEditor } from './components/CodeEditor';
 import { HeaderBar } from './components/HeaderBar';
-import { HelpModal } from './components/HelpModal';
 import { ProblemPanel } from './components/ProblemPanel';
 import { ResultsModal } from './components/ResultsModal';
 import { StatsModal } from './components/StatsModal';
@@ -78,8 +82,12 @@ function createFreshProgress(
 }
 
 export function App() {
-  const dailyInfo = useMemo(() => getDailyPuzzle(PUZZLES), []);
+  const [dailyFeed, setDailyFeed] = useState<DailyPuzzleFeed | null>(null);
+  const allPuzzles = useMemo(() => mergePuzzleBank(PUZZLES, dailyFeed), [dailyFeed]);
+  const dailyInfo = useMemo(() => resolveDailyPuzzle(PUZZLES, dailyFeed), [dailyFeed]);
   const [mode, setMode] = useState<'daily' | 'practice'>('daily');
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [activePuzzleId, setActivePuzzleId] = useState<string>(dailyInfo.puzzle.id);
   const [stats, setStats] = useState<PlayerStats>(() => {
     const loaded = loadPlayerStats();
@@ -88,8 +96,8 @@ export function App() {
   });
 
   const activePuzzle = useMemo(
-    () => PUZZLES.find((p) => p.id === activePuzzleId) ?? dailyInfo.puzzle,
-    [activePuzzleId, dailyInfo.puzzle],
+    () => allPuzzles.find((p) => p.id === activePuzzleId) ?? dailyInfo.puzzle,
+    [allPuzzles, activePuzzleId, dailyInfo.puzzle],
   );
 
   const storageId = mode === 'daily' ? dailyInfo.dailyKey : activePuzzle.id;
@@ -99,6 +107,40 @@ export function App() {
     if (existing && existing.puzzleId === dailyInfo.puzzle.id) return existing;
     return createFreshProgress(dailyInfo.puzzle, 'daily', getInitialLanguage(), dailyInfo.dailyKey);
   });
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
+  // Load live daily LeetCode feed (published daily via GitHub Actions) with safe fallback
+  useEffect(() => {
+    let active = true;
+    void loadDailyFeed().then((feed) => {
+      if (!active || !feed) return;
+      setDailyFeed(feed);
+      const resolved = resolveDailyPuzzle(PUZZLES, feed);
+      if (!resolved.isLiveDaily || modeRef.current !== 'daily') return;
+
+      const prev = progressRef.current;
+      if (prev.puzzleId === resolved.puzzle.id) return;
+
+      const savedLive = loadPuzzleProgress('daily', resolved.dailyKey);
+      if (savedLive && savedLive.puzzleId === resolved.puzzle.id) {
+        setActivePuzzleId(resolved.puzzle.id);
+        setProgress(savedLive);
+        return;
+      }
+
+      const starter = PUZZLES.find((p) => p.id === prev.puzzleId)?.starterCode[prev.language];
+      const currentDraft = prev.drafts[prev.language];
+      const untouched = prev.attempts.length === 0 && (!currentDraft || currentDraft === starter);
+      if (untouched) {
+        setActivePuzzleId(resolved.puzzle.id);
+        setProgress(createFreshProgress(resolved.puzzle, 'daily', prev.language, resolved.dailyKey));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [selectedTestIdx, setSelectedTestIdx] = useState(0);
   const [sampleResults, setSampleResults] = useState<TestRunResult[] | null>(null);
@@ -113,7 +155,6 @@ export function App() {
   const [resultsOpen, setResultsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [newlyEarnedBadges, setNewlyEarnedBadges] = useState<BadgeId[]>([]);
 
   // Toasts
@@ -224,17 +265,18 @@ export function App() {
   };
 
   const handleSelectPracticePuzzle = (puzzleId: string) => {
-    const found = PUZZLES.find((p) => p.id === puzzleId);
+    const found = allPuzzles.find((p) => p.id === puzzleId);
     if (!found) return;
     loadPuzzleView('practice', found);
   };
 
   const handlePickRandomPractice = () => {
-    const unsolved = PUZZLES.filter(
+    const unsolved = allPuzzles.filter(
       (p) => !stats.solvedPuzzleIds.includes(p.id) && p.id !== activePuzzle.id,
     );
-    const pool = unsolved.length > 0 ? unsolved : PUZZLES.filter((p) => p.id !== activePuzzle.id);
-    const pick = pool[Math.floor(Math.random() * pool.length)] ?? PUZZLES[0];
+    const pool =
+      unsolved.length > 0 ? unsolved : allPuzzles.filter((p) => p.id !== activePuzzle.id);
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? allPuzzles[0];
     loadPuzzleView('practice', pick);
   };
 
@@ -477,7 +519,7 @@ export function App() {
 
   const latestAttempt = progress.attempts.at(-1) ?? null;
   const inspectorResults = sampleResults ?? latestAttempt?.results ?? null;
-  const anyModalOpen = resultsOpen || statsOpen || archiveOpen || helpOpen;
+  const anyModalOpen = resultsOpen || statsOpen || archiveOpen;
 
   const dailySaved =
     mode === 'daily'
@@ -502,14 +544,11 @@ export function App() {
         onToggleSound={handleToggleSound}
         onToggleTheme={handleToggleTheme}
         onOpenStats={() => setStatsOpen(true)}
-        onOpenHelp={() => setHelpOpen(true)}
       />
 
       <main className="workspace">
         <ProblemPanel
           puzzle={activePuzzle}
-          mode={mode}
-          dailyNumber={dailyInfo.dailyNumber}
           attempts={progress.attempts}
           status={progress.status}
           elapsedSeconds={progress.elapsedSeconds}
@@ -578,24 +617,19 @@ export function App() {
           </div>
 
           <div className="action-bar">
-            <div className="action-bar__left">
-              <button
-                type="button"
-                className="btn btn--subtle"
-                onClick={handleTestSamples}
-                disabled={isRunning !== null || progress.status !== 'playing'}
-              >
-                {isRunning === 'samples' ? (
-                  <Loader2 size={15} className="spin" aria-hidden="true" />
-                ) : (
-                  <Play size={15} aria-hidden="true" />
-                )}
-                <span>Test Samples</span>
-              </button>
-              <span className="shortcut-hint" aria-hidden="true">
-                Free · 2 samples
-              </span>
-            </div>
+            <button
+              type="button"
+              className="btn btn--subtle"
+              onClick={handleTestSamples}
+              disabled={isRunning !== null || progress.status !== 'playing'}
+            >
+              {isRunning === 'samples' ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Play size={15} aria-hidden="true" />
+              )}
+              <span>Test Samples</span>
+            </button>
 
             <button
               type="button"
@@ -650,15 +684,13 @@ export function App() {
       <ArchiveModal
         open={archiveOpen}
         onClose={() => setArchiveOpen(false)}
-        puzzles={PUZZLES}
+        puzzles={allPuzzles}
         activePuzzleId={activePuzzle.id}
         solvedIds={stats.solvedPuzzleIds}
         dailyPuzzleId={dailyInfo.puzzle.id}
         onSelectPuzzle={handleSelectPracticePuzzle}
         onPickRandom={handlePickRandomPractice}
       />
-
-      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

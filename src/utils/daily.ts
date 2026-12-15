@@ -5,10 +5,22 @@ const EPOCH_YEAR = 2026;
 const EPOCH_MONTH = 11; // 0-indexed (December)
 const EPOCH_DAY = 15;
 
+export interface DailyPuzzleFeed {
+  updatedAt: string | null;
+  byDate: Record<string, Puzzle>;
+}
+
 export function getLocalDateKey(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getUtcDateKey(date: Date = new Date()): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
@@ -38,6 +50,74 @@ export function getDailyPuzzle(puzzles: Puzzle[], date: Date = new Date()): {
     dailyNumber,
     dailyKey: getLocalDateKey(date),
   };
+}
+
+export function resolveDailyPuzzle(
+  staticPuzzles: Puzzle[],
+  feed: DailyPuzzleFeed | null,
+  date: Date = new Date(),
+): {
+  puzzle: Puzzle;
+  dailyNumber: number;
+  dailyKey: string;
+  isLiveDaily: boolean;
+} {
+  const fallback = getDailyPuzzle(staticPuzzles, date);
+  const utcKey = getUtcDateKey(date);
+  const live = feed?.byDate?.[fallback.dailyKey] ?? feed?.byDate?.[utcKey] ?? null;
+
+  if (live && live.id && Array.isArray(live.tests) && live.tests.length === 5) {
+    return {
+      puzzle: live,
+      dailyNumber: fallback.dailyNumber,
+      dailyKey: fallback.dailyKey,
+      isLiveDaily: true,
+    };
+  }
+
+  return {
+    ...fallback,
+    isLiveDaily: false,
+  };
+}
+
+export function mergePuzzleBank(
+  staticPuzzles: Puzzle[],
+  feed: DailyPuzzleFeed | null,
+): Puzzle[] {
+  if (!feed?.byDate) return staticPuzzles;
+  const seenIds = new Set(staticPuzzles.map((p) => p.id));
+  const extras: Puzzle[] = [];
+  const sortedDates = Object.keys(feed.byDate).toSorted().toReversed();
+
+  for (const dateKey of sortedDates) {
+    const p = feed.byDate[dateKey];
+    if (!p || !p.id || seenIds.has(p.id) || !Array.isArray(p.tests) || p.tests.length !== 5) {
+      continue;
+    }
+    seenIds.add(p.id);
+    extras.push(p);
+  }
+
+  return extras.length > 0 ? [...extras, ...staticPuzzles] : staticPuzzles;
+}
+
+export async function loadDailyFeed(): Promise<DailyPuzzleFeed | null> {
+  try {
+    const res = await fetch('/daily-puzzles.json', {
+      cache: 'no-cache',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<DailyPuzzleFeed>;
+    if (!data || typeof data.byDate !== 'object' || data.byDate === null) return null;
+    return {
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+      byDate: data.byDate,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function getTimeUntilNextDaily(now: Date = new Date()): string {

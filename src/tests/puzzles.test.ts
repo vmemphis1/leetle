@@ -1,10 +1,19 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PUZZLES } from '../data/puzzles';
 import { evaluateTestResults } from '../engine/evaluator';
 import { transpileTypeScript } from '../engine/runner';
 import type { Puzzle, RawTestExecution } from '../types';
-import { getDailyNumber, getDailyPuzzle, getLocalDateKey } from '../utils/daily';
+import {
+  type DailyPuzzleFeed,
+  getDailyNumber,
+  getDailyPuzzle,
+  getLocalDateKey,
+  mergePuzzleBank,
+  resolveDailyPuzzle,
+} from '../utils/daily';
 import {
   applyCompletedGameToStats,
   buildShareText,
@@ -205,4 +214,59 @@ describe('Daily Schedule & Gamification', () => {
     expect(share).toContain('1/6 (Python)');
     expect(share).toContain('🟩🟩🟩🟩🟩');
   });
+
+  it('prefers live daily-puzzles.json feed entry and merges into archive without duplicates', () => {
+    const launch = new Date(2026, 11, 15, 12, 0, 0);
+    const customDaily: Puzzle = { ...PUZZLES[1], id: 'custom-live-daily', slug: 'custom-live-daily' };
+    const feed: DailyPuzzleFeed = {
+      updatedAt: '2026-12-15T00:05:00Z',
+      byDate: { '2026-12-15': customDaily },
+    };
+
+    const resolved = resolveDailyPuzzle(PUZZLES, feed, launch);
+    expect(resolved.isLiveDaily).toBe(true);
+    expect(resolved.puzzle.id).toBe('custom-live-daily');
+
+    const merged = mergePuzzleBank(PUZZLES, feed);
+    expect(merged.length).toBe(PUZZLES.length + 1);
+    expect(merged[0].id).toBe('custom-live-daily');
+  });
+});
+
+describe('Live Daily Feed Integrity (public/daily-puzzles.json)', () => {
+  const feedPath = resolve(process.cwd(), 'public/daily-puzzles.json');
+  const feed = JSON.parse(readFileSync(feedPath, 'utf8')) as DailyPuzzleFeed;
+  const entries = Object.entries(feed.byDate ?? {});
+
+  it('has valid JSON feed structure', () => {
+    expect(feed).toHaveProperty('byDate');
+    expect(typeof feed.byDate).toBe('object');
+  });
+
+  for (const [dateKey, puzzle] of entries) {
+    it(`daily ${dateKey} (${puzzle.title}) passes all 5 tests in JS, TS, and Python 3`, async () => {
+      expect(puzzle.tests).toHaveLength(5);
+      const jsEval = evaluateTestResults(
+        puzzle.tests,
+        executeJsSync(puzzle.referenceSolution.javascript, puzzle),
+        puzzle.compareMode,
+      );
+      expect(jsEval.every((r) => r.state === 'pass')).toBe(true);
+
+      const tsCode = await transpileTypeScript(puzzle.referenceSolution.typescript);
+      const tsEval = evaluateTestResults(
+        puzzle.tests,
+        executeJsSync(tsCode, puzzle),
+        puzzle.compareMode,
+      );
+      expect(tsEval.every((r) => r.state === 'pass')).toBe(true);
+
+      const pyEval = evaluateTestResults(
+        puzzle.tests,
+        executePythonSync(puzzle.referenceSolution.python, puzzle),
+        puzzle.compareMode,
+      );
+      expect(pyEval.every((r) => r.state === 'pass')).toBe(true);
+    });
+  }
 });

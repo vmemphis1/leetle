@@ -1,4 +1,4 @@
-import { Flame, HelpCircle, Library, Moon, Sun, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Library, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import type { PlayerStats } from '../types';
 import { getRankForXp } from '../utils/gamification';
 
@@ -13,7 +13,6 @@ interface HeaderBarProps {
   onToggleSound: () => void;
   onToggleTheme: () => void;
   onOpenStats: () => void;
-  onOpenHelp: () => void;
 }
 
 export function HeaderBar({
@@ -27,7 +26,6 @@ export function HeaderBar({
   onToggleSound,
   onToggleTheme,
   onOpenStats,
-  onOpenHelp,
 }: HeaderBarProps) {
   const { current: rank } = getRankForXp(stats.xp);
 
@@ -103,14 +101,6 @@ export function HeaderBar({
           aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
         >
           {isDark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-        </button>
-
-        <button type="button" className="icon-btn" onClick={onOpenStats} aria-label="View statistics and badges">
-          <Trophy size={17} aria-hidden="true" />
-        </button>
-
-        <button type="button" className="icon-btn" onClick={onOpenHelp} aria-label="How to play">
-          <HelpCircle size={17} aria-hidden="true" />
         </button>
       </div>
     </header>

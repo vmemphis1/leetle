@@ -1,0 +1,575 @@
+#!/usr/bin/env node
+/**
+ * Fetches today's LeetCode Daily Coding Challenge (or a specific --slug),
+ * generates a 5-test Leetle puzzle (JS / TS / Python) via the free-tier Gemini API,
+ * strictly verifies all 5 test cases across all 3 languages, and updates public/daily-puzzles.json.
+ *
+ * Usage:
+ *   GEMINI_API_KEY=... node scripts/fetch-daily-leetcode.mjs [--slug two-sum] [--date YYYY-MM-DD] [--force]
+ */
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { transform } from 'sucrase';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = resolve(__dirname, '..');
+const FEED_PATH = resolve(ROOT_DIR, 'public/daily-puzzles.json');
+const MAX_STORED_DAYS = 60;
+
+const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+const SUPPORTED_SCALAR_TYPES = new Set([
+  'integer',
+  'long',
+  'double',
+  'float',
+  'boolean',
+  'string',
+  'character',
+]);
+
+function isSupportedLeetCodeType(rawType) {
+  if (typeof rawType !== 'string') return false;
+  const t = rawType.trim().toLowerCase();
+  if (SUPPORTED_SCALAR_TYPES.has(t)) return true;
+  if (t.endsWith('[]')) {
+    return isSupportedLeetCodeType(t.slice(0, -2));
+  }
+  const listMatch = t.match(/^list<(.+)>$/);
+  if (listMatch) {
+    return isSupportedLeetCodeType(listMatch[1]);
+  }
+  return false;
+}
+
+function parseCliArgs(argv) {
+  const opts = { slug: null, date: null, force: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--force') opts.force = true;
+    else if (arg === '--slug' && argv[i + 1]) opts.slug = argv[++i].trim();
+    else if (arg === '--date' && argv[i + 1]) opts.date = argv[++i].trim();
+  }
+  return opts;
+}
+
+function stripHtml(html) {
+  return String(html || '')
+    .replace(/<pre[^>]*>/gi, '\n')
+    .replace(/<\/pre>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<\/(p|div|li|h\d|br)>/gi, '\n')
+    .replace(/<code[^>]*>(.*?)<\/code>/gi, '`$1`')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function queryLeetCode(query, variables = {}) {
+  const res = await fetch(LEETCODE_GRAPHQL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Referer: 'https://leetcode.com',
+      'User-Agent': 'LeetleDailyBot/1.0 (+https://leetle-daily.web.app)',
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    throw new Error(`LeetCode GraphQL HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  if (json.errors?.length) {
+    throw new Error(`LeetCode GraphQL error: ${json.errors[0].message}`);
+  }
+  return json.data;
+}
+
+async function fetchLeetCodeQuestion(slugOverride) {
+  if (slugOverride) {
+    const data = await queryLeetCode(
+      `query questionBySlug($titleSlug: String!) {
+        question(titleSlug: $titleSlug) {
+          questionFrontendId
+          title
+          titleSlug
+          difficulty
+          content
+          topicTags { name }
+          codeSnippets { langSlug code }
+          exampleTestcaseList
+          hints
+          metaData
+        }
+      }`,
+      { titleSlug: slugOverride },
+    );
+    if (!data?.question) {
+      throw new Error(`LeetCode question not found for slug "${slugOverride}"`);
+    }
+    const utcDate = new Date().toISOString().slice(0, 10);
+    return { date: utcDate, question: data.question };
+  }
+
+  const data = await queryLeetCode(
+    `query questionOfToday {
+      activeDailyCodingChallengeQuestion {
+        date
+        question {
+          questionFrontendId
+          title
+          titleSlug
+          difficulty
+          content
+          topicTags { name }
+          codeSnippets { langSlug code }
+          exampleTestcaseList
+          hints
+          metaData
+        }
+      }
+    }`,
+  );
+  const daily = data?.activeDailyCodingChallengeQuestion;
+  if (!daily?.question) {
+    throw new Error('LeetCode returned no active daily challenge');
+  }
+  return { date: daily.date, question: daily.question };
+}
+
+function checkCompatibility(question) {
+  if (!question.content || !question.metaData) {
+    return { ok: false, reason: 'Missing question content or metadata (possibly premium/locked).' };
+  }
+  let meta;
+  try {
+    meta = JSON.parse(question.metaData);
+  } catch {
+    return { ok: false, reason: 'Unparseable LeetCode metaData JSON.' };
+  }
+
+  if (
+    meta.classname ||
+    meta.systemdesign ||
+    !meta.name ||
+    !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(meta.name) ||
+    !Array.isArray(meta.params)
+  ) {
+    return { ok: false, reason: 'Class/system-design problem (requires stateful methods, not a pure function).' };
+  }
+
+  const returnType = meta.return?.type;
+  if (!returnType || returnType.toLowerCase() === 'void') {
+    return { ok: false, reason: 'Void / in-place mutation return type.' };
+  }
+
+  if (!isSupportedLeetCodeType(returnType)) {
+    return { ok: false, reason: `Unsupported return type "${returnType}".` };
+  }
+
+  for (const param of meta.params) {
+    if (!isSupportedLeetCodeType(param.type)) {
+      return { ok: false, reason: `Unsupported parameter "${param.name}" of type "${param.type}".` };
+    }
+  }
+
+  return { ok: true, meta };
+}
+
+function toSnakeCase(name) {
+  return name
+    .replace(/([A-Z])/g, '_$1')
+    .replace(/^_/, '')
+    .toLowerCase();
+}
+
+function buildGeminiPrompt(question, meta, previousError = null) {
+  const fnName = meta.name;
+  const pyFnName = toSnakeCase(fnName);
+  const snippets = Object.fromEntries(
+    (question.codeSnippets || []).map((s) => [s.langSlug, s.code]),
+  );
+
+  const retrySection = previousError
+    ? `\n\nPREVIOUS GENERATION FAILED VERIFICATION:\n${previousError}\nFix the exact mismatch so ALL 5 tests pass identically in JavaScript, TypeScript, and Python 3.`
+    : '';
+
+  return `You convert a LeetCode problem into a compact, verified "Leetle" puzzle JSON object.
+
+SOURCE PROBLEM:
+- LeetCode #${question.questionFrontendId}: ${question.title}
+- Slug: ${question.titleSlug}
+- Difficulty: ${question.difficulty}
+- Topics: ${(question.topicTags || []).map((t) => t.name).join(', ')}
+- Standalone function name (JS/TS): ${fnName}
+- Standalone function name (Python): ${pyFnName}
+- Params: ${JSON.stringify(meta.params)}
+- Return: ${JSON.stringify(meta.return)}
+- Example test inputs: ${JSON.stringify(question.exampleTestcaseList || [])}
+- Official JS snippet (convert to standalone function, no class): ${snippets.javascript || 'N/A'}
+- Official Python3 snippet (convert to standalone def, no class Solution/self): ${snippets.python3 || 'N/A'}
+- Statement:
+${stripHtml(question.content).slice(0, 3200)}
+
+STRICT REQUIREMENTS:
+1. Return ONLY a single valid JSON object matching this exact TypeScript schema:
+{
+  "id": "${question.titleSlug}",
+  "slug": "${question.titleSlug}",
+  "number": ${Number(question.questionFrontendId) || 999},
+  "title": "${question.title}",
+  "difficulty": "${question.difficulty}",
+  "topic": "<single primary topic, 1-3 words>",
+  "parAttempts": 2 | 3,
+  "parSeconds": 180 | 240 | 300 | 360,
+  "functionName": "${fnName}",
+  "pythonFunctionName": "${pyFnName}",
+  "description": "<concise 2-4 sentence summary with backtick inline code>",
+  "constraints": ["<constraint 1>", "<constraint 2>"],
+  "hints": ["<hint 1>", "<hint 2>"],
+  "compareMode": "exact" | "unordered" | "unordered2d" | "float",
+  "starterCode": {
+    "javascript": "function ${fnName}(...) {\\n  // ...\\n  \\n}",
+    "typescript": "function ${fnName}(...): ... {\\n  // ...\\n  return ...;\\n}",
+    "python": "def ${pyFnName}(...) -> ...:\\n    # ...\\n    pass\\n"
+  },
+  "referenceSolution": {
+    "javascript": "<complete optimal standalone function ${fnName}>",
+    "typescript": "<complete optimal standalone typed function ${fnName}>",
+    "python": "<complete optimal standalone def ${pyFnName}>"
+  },
+  "tests": [
+    { "id": "t1", "label": "Sample 1", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "..." },
+    { "id": "t2", "label": "Sample 2", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "..." },
+    { "id": "t3", "label": "Edge Case", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint without spoiling the exact answer>" },
+    { "id": "t4", "label": "Tricky Case", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint>" },
+    { "id": "t5", "label": "Stress Test", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint>" }
+  ]
+}
+2. Standalone functions ONLY — NEVER wrap in \`class Solution\` or use \`self\`.
+3. \`tests\` MUST have length 5: t1 & t2 have \`hidden: false\`; t3, t4, t5 have \`hidden: true\`.
+4. Every test's \`input\` MUST be an array of positional arguments matching the function parameters (even if there is only 1 parameter, wrap it in a 1-element array, e.g. \`[[1, 2, 3]]\`).
+5. Keep t5 Stress Test reasonably sized (<= 400 elements) so JSON stays small and browser execution finishes in <50ms.
+6. Every \`referenceSolution\` must run cleanly with zero external imports beyond standard JS/Python builtins (Python harness pre-imports collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any).
+7. Double-check all 5 \`expected\` values mathematically so all 3 reference solutions agree 100%.${retrySection}`;
+}
+
+async function generateWithGemini(prompt) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('Missing GEMINI_API_KEY environment variable.');
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+      },
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Gemini API HTTP ${res.status}: ${body.slice(0, 300)}`);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) {
+    throw new Error('Gemini API returned empty content.');
+  }
+  return JSON.parse(text);
+}
+
+function canonicalSortKey(item) {
+  if (Array.isArray(item)) return `[${item.map(canonicalSortKey).join(',')}]`;
+  if (item && typeof item === 'object') {
+    const entries = Object.entries(item).toSorted(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalSortKey(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(item);
+}
+
+function normalize(value, mode) {
+  if (mode === 'unordered' && Array.isArray(value)) {
+    return value.toSorted((a, b) => canonicalSortKey(a).localeCompare(canonicalSortKey(b)));
+  }
+  if (mode === 'unordered2d' && Array.isArray(value)) {
+    return value
+      .map((inner) =>
+        Array.isArray(inner)
+          ? inner.toSorted((a, b) => canonicalSortKey(a).localeCompare(canonicalSortKey(b)))
+          : inner,
+      )
+      .toSorted((a, b) => canonicalSortKey(a).localeCompare(canonicalSortKey(b)));
+  }
+  return value;
+}
+
+function deepEqual(a, b, floatTol = 0) {
+  if (Object.is(a, b)) return true;
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (floatTol > 0) return Math.abs(a - b) <= floatTol;
+    return a === b;
+  }
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((item, idx) => deepEqual(item, b[idx], floatTol));
+  }
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((k) => Object.hasOwn(b, k) && deepEqual(a[k], b[k], floatTol));
+}
+
+function runJsInVm(code, functionName, tests) {
+  const ctx = vm.createContext({
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Set,
+    JSON,
+    RegExp,
+    BigInt,
+    Infinity,
+    NaN,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+  });
+  const script = new vm.Script(
+    `"use strict";\n${code}\n;if (typeof ${functionName} !== 'function') throw new Error('Missing function ${functionName}');\n${functionName};`,
+  );
+  const fn = script.runInContext(ctx, { timeout: 2500 });
+  return tests.map((tc) => {
+    ctx.__fn = fn;
+    ctx.__argsJson = JSON.stringify(tc.input);
+    const serialized = vm.runInContext(
+      'JSON.stringify(__fn(...JSON.parse(__argsJson)))',
+      ctx,
+      { timeout: 2500 },
+    );
+    return { testId: tc.id, output: serialized === undefined ? undefined : JSON.parse(serialized) };
+  });
+}
+
+function runPython(code, functionName, tests) {
+  const driver = `
+import json, collections, heapq, bisect, itertools, functools, math, re
+from typing import List, Dict, Set, Tuple, Optional, Any
+
+def _norm(v):
+    if isinstance(v, tuple): return [_norm(x) for x in v]
+    if isinstance(v, list): return [_norm(x) for x in v]
+    if isinstance(v, dict): return {str(k): _norm(val) for k, val in v.items()}
+    return v
+
+ns = {
+    "__builtins__": __builtins__,
+    "collections": collections,
+    "Counter": collections.Counter,
+    "defaultdict": collections.defaultdict,
+    "deque": collections.deque,
+    "heapq": heapq,
+    "bisect": bisect,
+    "itertools": itertools,
+    "functools": functools,
+    "math": math,
+    "re": re,
+    "List": List,
+    "Dict": Dict,
+    "Set": Set,
+    "Tuple": Tuple,
+    "Optional": Optional,
+    "Any": Any,
+}
+exec(${JSON.stringify(code)}, ns, ns)
+fn = ns[${JSON.stringify(functionName)}]
+tests = json.loads(${JSON.stringify(JSON.stringify(tests.map((t) => ({ id: t.id, input: t.input }))))})
+out = []
+for tc in tests:
+    res = fn(*tc["input"])
+    out.append({"testId": tc["id"], "output": _norm(res)})
+print(json.dumps(out))
+`;
+  const stdout = execFileSync('python3', ['-c', driver], { encoding: 'utf8', timeout: 5000 });
+  return JSON.parse(stdout);
+}
+
+function validateAndVerifyPuzzle(puzzle) {
+  const errors = [];
+  if (!puzzle || typeof puzzle !== 'object') return ['Puzzle is not an object'];
+  if (!['Easy', 'Medium', 'Hard'].includes(puzzle.difficulty)) {
+    errors.push(`Invalid difficulty "${puzzle.difficulty}"`);
+  }
+  if (!['exact', 'unordered', 'unordered2d', 'float'].includes(puzzle.compareMode)) {
+    errors.push(`Invalid compareMode "${puzzle.compareMode}"`);
+  }
+  if (!Array.isArray(puzzle.tests) || puzzle.tests.length !== 5) {
+    errors.push('tests must contain exactly 5 test cases');
+    return errors;
+  }
+  if (puzzle.tests.filter((t) => !t.hidden).length !== 2) {
+    errors.push('tests must have exactly 2 visible (hidden: false) and 3 hidden cases');
+  }
+  if (!Array.isArray(puzzle.hints) || puzzle.hints.length !== 2) {
+    errors.push('hints must contain exactly 2 strings');
+  }
+  for (const lang of ['javascript', 'typescript', 'python']) {
+    if (!puzzle.starterCode?.[lang] || !puzzle.referenceSolution?.[lang]) {
+      errors.push(`Missing starterCode or referenceSolution for ${lang}`);
+    }
+  }
+  if (errors.length > 0) return errors;
+
+  const floatTol = puzzle.compareMode === 'float' ? 1e-5 : 0;
+
+  const checkOutputs = (lang, outputs) => {
+    for (let i = 0; i < puzzle.tests.length; i++) {
+      const tc = puzzle.tests[i];
+      const actual = outputs[i]?.output;
+      const ok = deepEqual(
+        normalize(actual, puzzle.compareMode),
+        normalize(tc.expected, puzzle.compareMode),
+        floatTol,
+      );
+      if (!ok) {
+        errors.push(
+          `${lang} failed ${tc.id} (${tc.label}): got ${JSON.stringify(actual)}, expected ${JSON.stringify(tc.expected)}`,
+        );
+      }
+    }
+  };
+
+  // 1. JavaScript
+  try {
+    const jsOut = runJsInVm(puzzle.referenceSolution.javascript, puzzle.functionName, puzzle.tests);
+    checkOutputs('JavaScript', jsOut);
+  } catch (err) {
+    errors.push(`JavaScript execution failed: ${err.message}`);
+  }
+
+  // 2. TypeScript (transpiled with Sucrase, matching the browser runner)
+  try {
+    const transpiled = transform(puzzle.referenceSolution.typescript, {
+      transforms: ['typescript'],
+      disableESTransforms: true,
+    }).code;
+    const tsOut = runJsInVm(transpiled, puzzle.functionName, puzzle.tests);
+    checkOutputs('TypeScript', tsOut);
+  } catch (err) {
+    errors.push(`TypeScript execution failed: ${err.message}`);
+  }
+
+  // 3. Python 3
+  try {
+    const pyOut = runPython(puzzle.referenceSolution.python, puzzle.pythonFunctionName, puzzle.tests);
+    checkOutputs('Python', pyOut);
+  } catch (err) {
+    errors.push(`Python execution failed: ${err.message}`);
+  }
+
+  return errors;
+}
+
+function readFeed() {
+  try {
+    const parsed = JSON.parse(readFileSync(FEED_PATH, 'utf8'));
+    return {
+      updatedAt: parsed.updatedAt ?? null,
+      byDate: parsed.byDate && typeof parsed.byDate === 'object' ? parsed.byDate : {},
+    };
+  } catch {
+    return { updatedAt: null, byDate: {} };
+  }
+}
+
+function writeFeed(feed) {
+  const sortedKeys = Object.keys(feed.byDate).toSorted().slice(-MAX_STORED_DAYS);
+  const pruned = {};
+  for (const k of sortedKeys) {
+    pruned[k] = feed.byDate[k];
+  }
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    byDate: pruned,
+  };
+  writeFileSync(FEED_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  const feed = readFeed();
+
+  console.log(
+    opts.slug
+      ? `Fetching LeetCode problem "${opts.slug}"...`
+      : 'Fetching today’s LeetCode Daily Coding Challenge...',
+  );
+
+  const { date: leetcodeDate, question } = await fetchLeetCodeQuestion(opts.slug);
+  const targetDate = opts.date || leetcodeDate;
+
+  console.log(`LeetCode Daily (${targetDate}): #${question.questionFrontendId} ${question.title} [${question.difficulty}]`);
+
+  if (!opts.force && feed.byDate[targetDate]) {
+    console.log(`Already have a verified puzzle for ${targetDate} (${feed.byDate[targetDate].title}). Skipping.`);
+    return;
+  }
+
+  const compat = checkCompatibility(question);
+  if (!compat.ok) {
+    console.log(`Skipping ${question.titleSlug} (${compat.reason}). Leetle will use its curated daily fallback.`);
+    return;
+  }
+
+  let lastErrors = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    console.log(`Generating 5-test Leetle puzzle with ${GEMINI_MODEL} (attempt ${attempt}/2)...`);
+    const prompt = buildGeminiPrompt(question, compat.meta, lastErrors);
+    const puzzle = await generateWithGemini(prompt);
+    const errors = validateAndVerifyPuzzle(puzzle);
+
+    if (errors.length === 0) {
+      feed.byDate[targetDate] = puzzle;
+      writeFeed(feed);
+      console.log(`Verified 5/5 tests in JS, TS, and Python! Saved ${puzzle.title} for ${targetDate}.`);
+      return;
+    }
+
+    lastErrors = errors.join('\n');
+    console.warn(`Verification failed on attempt ${attempt}:\n${lastErrors}`);
+  }
+
+  console.warn(`Could not verify generated puzzle for ${question.titleSlug} after 2 attempts. Keeping existing feed unchanged.`);
+}
+
+main().catch((err) => {
+  console.error('Daily LeetCode sync failed:', err);
+  process.exitCode = 1;
+});

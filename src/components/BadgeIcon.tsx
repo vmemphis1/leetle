@@ -7,11 +7,11 @@ import {
   LifeBuoy,
   Lock,
   Puzzle,
-  Sparkles,
   Sprout,
   Target,
   Trees,
   Trophy,
+  Wand2,
   Zap,
 } from 'lucide-react';
 import type { BadgeId } from '../types';
@@ -51,7 +51,7 @@ export function RankIcon({ title }: { title: string }) {
     case 'Tree Whisperer':
       return <Trees size={15} aria-hidden="true" />;
     case 'DP Wizard':
-      return <Sparkles size={15} aria-hidden="true" />;
+      return <Wand2 size={15} aria-hidden="true" />;
     case 'Algo Grandmaster':
       return <Crown size={15} aria-hidden="true" />;
     default:

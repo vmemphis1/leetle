@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Shuffle, Sparkles } from 'lucide-react';
+import { Check, Copy, Shuffle, Zap } from 'lucide-react';
 import type { BadgeId, PlayerStats, Puzzle, PuzzleProgress } from '../types';
 import { formatDuration, getTimeUntilNextDaily } from '../utils/daily';
 import {
@@ -124,7 +124,7 @@ export function ResultsModal({
           <div className="xp-card">
             <div className="xp-card__top">
               <span className="xp-card__title">
-                <Sparkles size={15} aria-hidden="true" />
+                <Zap size={15} aria-hidden="true" />
                 <span>+{progress.xpBreakdown.total} XP Earned</span>
               </span>
               <span className="xp-card__rank">

@@ -1,13 +1,11 @@
 import { Fragment } from 'react';
-import { Clock, Lightbulb, Sparkles, Target } from 'lucide-react';
+import { Clock, Lightbulb, Target } from 'lucide-react';
 import type { AttemptRecord, Puzzle } from '../types';
 import { formatDuration } from '../utils/daily';
 import { WordleGrid } from './WordleGrid';
 
 interface ProblemPanelProps {
   puzzle: Puzzle;
-  mode: 'daily' | 'practice';
-  dailyNumber: number;
   attempts: AttemptRecord[];
   status: 'playing' | 'won' | 'lost';
   elapsedSeconds: number;
@@ -32,8 +30,6 @@ function renderInlineCode(text: string) {
 
 export function ProblemPanel({
   puzzle,
-  mode,
-  dailyNumber,
   attempts,
   status,
   elapsedSeconds,
@@ -52,9 +48,6 @@ export function ProblemPanel({
       <div className="problem-header">
         <div className="problem-header__top">
           <div className="problem-header__badges">
-            <span className="pill pill--mode">
-              {mode === 'daily' ? `Daily #${dailyNumber}` : `Practice #${puzzle.number}`}
-            </span>
             <span className={`pill pill--${difficultyClass}`}>{puzzle.difficulty}</span>
             <span className="pill pill--muted">{puzzle.topic}</span>
           </div>
@@ -76,7 +69,6 @@ export function ProblemPanel({
           </h1>
           {status !== 'playing' && (
             <button type="button" className="btn btn--subtle btn--sm" onClick={onOpenResults}>
-              <Sparkles size={14} aria-hidden="true" />
               <span>Summary</span>
             </button>
           )}
