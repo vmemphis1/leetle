@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T12:08:23.594Z",
+  "updatedAt": "2026-12-16T07:04:08.833Z",
   "byDate": {
     "2026-12-15": {
       "id": "find-all-groups-of-farmland",
@@ -222,6 +222,135 @@
           "expectedDisplay": "[[0,0,1,1],[2,2,3,3]]",
           "hidden": true,
           "clue": "Two distinct diagonal 2x2 blocks."
+        }
+      ]
+    },
+    "2026-12-16": {
+      "id": "longest-non-decreasing-subarray-after-replacing-at-most-one-element",
+      "slug": "longest-non-decreasing-subarray-after-replacing-at-most-one-element",
+      "number": 3738,
+      "title": "Longest Non-Decreasing Subarray After Replacing at Most One Element",
+      "difficulty": "Medium",
+      "topic": "Dynamic Programming",
+      "parAttempts": 2,
+      "parSeconds": 300,
+      "functionName": "longestSubarray",
+      "pythonFunctionName": "longest_subarray",
+      "description": "You are given an integer array `nums`. You are allowed to replace at most one element in the array with any other integer value of your choice. Return the length of the longest non-decreasing subarray that can be obtained after performing at most one replacement.",
+      "constraints": [
+        "1 <= nums.length <= 105",
+        "-109 <= nums[i] <= 109"
+      ],
+      "hints": [
+        "Consider extending non-decreasing runs from left-to-right and right-to-left.",
+        "A single element change can bridge two non-decreasing segments if the gap between them can be resolved by changing one element."
+      ],
+      "compareMode": "exact",
+      "starterCode": {
+        "javascript": "function longestSubarray(nums) {\n  // ...\n  \n}",
+        "typescript": "function longestSubarray(nums: number[]): number {\n  // ...\n  return 0;\n}",
+        "python": "def longest_subarray(nums: list[int]) -> int:\n    # ...\n    pass\n"
+      },
+      "referenceSolution": {
+        "javascript": "function longestSubarray(nums) {\n  const n = nums.length;\n  if (n <= 2) return n;\n  const left = new Array(n).fill(1);\n  const right = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) {\n      left[i] = left[i - 1] + 1;\n    }\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) {\n      right[i] = right[i + 1] + 1;\n    }\n  }\n  let maxLen = 0;\n  for (let i = 0; i < n; i++) {\n    maxLen = Math.max(maxLen, left[i]);\n    if (i + 1 < n) maxLen = Math.max(maxLen, left[i] + 1);\n  }\n  for (let i = 1; i < n - 1; i++) {\n    if (nums[i + 1] - nums[i - 1] >= 0) {\n      maxLen = Math.max(maxLen, left[i - 1] + right[i + 1] + 1);\n    }\n  }\n  return maxLen;\n}",
+        "typescript": "function longestSubarray(nums: number[]): number {\n  const n = nums.length;\n  if (n <= 2) return n;\n  const left: number[] = new Array(n).fill(1);\n  const right: number[] = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) {\n      left[i] = left[i - 1] + 1;\n    }\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) {\n      right[i] = right[i + 1] + 1;\n    }\n  }\n  let maxLen = 0;\n  for (let i = 0; i < n; i++) {\n    maxLen = Math.max(maxLen, left[i]);\n    if (i + 1 < n) maxLen = Math.max(maxLen, left[i] + 1);\n  }\n  for (let i = 1; i < n - 1; i++) {\n    if (nums[i + 1] - nums[i - 1] >= 0) {\n      maxLen = Math.max(maxLen, left[i - 1] + right[i + 1] + 1);\n    }\n  }\n  return maxLen;\n}",
+        "python": "def longest_subarray(nums: list[int]) -> int:\n    n = len(nums)\n    if n <= 2:\n        return n\n    left = [1] * n\n    right = [1] * n\n    for i in range(1, n):\n        if nums[i] >= nums[i - 1]:\n            left[i] = left[i - 1] + 1\n    for i in range(n - 2, -1, -1):\n        if nums[i] <= nums[i + 1]:\n            right[i] = right[i + 1] + 1\n    max_len = 0\n    for i in range(n):\n        max_len = max(max_len, left[i])\n        if i + 1 < n:\n            max_len = max(max_len, left[i] + 1)\n    for i in range(1, n - 1):\n        if nums[i + 1] >= nums[i - 1]:\n            max_len = max(max_len, left[i - 1] + right[i + 1] + 1)\n    return max_len\n"
+      },
+      "tests": [
+        {
+          "id": "t1",
+          "label": "Case 1",
+          "input": [
+            [
+              1,
+              2,
+              3,
+              1,
+              2
+            ]
+          ],
+          "inputDisplay": "[1, 2, 3, 1, 2]",
+          "expected": 4,
+          "expectedDisplay": "4",
+          "hidden": false,
+          "clue": "Replacing the single '1' in the middle creates a smooth run."
+        },
+        {
+          "id": "t2",
+          "label": "Case 2",
+          "input": [
+            [
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          ],
+          "inputDisplay": "[2, 2, 2, 2, 2]",
+          "expected": 5,
+          "expectedDisplay": "5",
+          "hidden": false,
+          "clue": "Already completely non-decreasing."
+        },
+        {
+          "id": "t3",
+          "label": "Edge Case",
+          "input": [
+            [
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          ],
+          "inputDisplay": "[5, 4, 3, 2, 1]",
+          "expected": 2,
+          "expectedDisplay": "2",
+          "hidden": true,
+          "clue": "Strictly decreasing array allows at most connecting two adjacent elements."
+        },
+        {
+          "id": "t4",
+          "label": "Tricky Case",
+          "input": [
+            [
+              1,
+              3,
+              2,
+              4,
+              5
+            ]
+          ],
+          "inputDisplay": "[1, 3, 2, 4, 5]",
+          "expected": 5,
+          "expectedDisplay": "5",
+          "hidden": true,
+          "clue": "Modifying the peak '3' to match neighbors spans the entire array."
+        },
+        {
+          "id": "t5",
+          "label": "Stress Test",
+          "input": [
+            [
+              1,
+              2,
+              3,
+              0,
+              5,
+              6,
+              7,
+              2,
+              3,
+              4
+            ]
+          ],
+          "inputDisplay": "[1, 2, 3, 0, 5, 6, 7, 2, 3, 4]",
+          "expected": 7,
+          "expectedDisplay": "7",
+          "hidden": true,
+          "clue": "Bridge the gap created by a single misbehaved element."
         }
       ]
     }
