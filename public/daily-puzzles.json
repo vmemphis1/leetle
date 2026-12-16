@@ -13,6 +13,18 @@
       "functionName": "findFarmland",
       "pythonFunctionName": "find_farmland",
       "description": "You are given a 0-indexed `m x n` binary matrix `land` where `0` represents forested land and `1` represents farmland. Farmland forms isolated rectangular groups. Find the top-left and bottom-right corners `[r1, c1, r2, c2]` for each distinct group.",
+      "examples": [
+        {
+          "input": "land = [[1,0],[0,1]]",
+          "output": "[[0,0,0,0],[1,1,1,1]]",
+          "explanation": "Two separate 1×1 farmland plots at opposite corners."
+        },
+        {
+          "input": "land = [[0,1,1],[0,1,1]]",
+          "output": "[[0,1,1,2]]",
+          "explanation": "One 2×2 farmland rectangle from (0,1) to (1,2)."
+        }
+      ],
       "constraints": [
         "m == land.length",
         "n == land[i].length",
@@ -237,9 +249,21 @@
       "functionName": "longestSubarray",
       "pythonFunctionName": "longest_subarray",
       "description": "You are given an integer array `nums`. You are allowed to replace at most one element in the array with any other integer value of your choice. Return the length of the longest non-decreasing subarray that can be obtained after performing at most one replacement.",
+      "examples": [
+        {
+          "input": "nums = [1, 4, 2, 5, 6]",
+          "output": "5",
+          "explanation": "Replace 4 with 2 to make [1, 2, 2, 5, 6] non-decreasing."
+        },
+        {
+          "input": "nums = [4, 2, 1]",
+          "output": "2",
+          "explanation": "Replacing one value creates a non-decreasing subarray of length 2."
+        }
+      ],
       "constraints": [
-        "1 <= nums.length <= 105",
-        "-109 <= nums[i] <= 109"
+        "1 <= nums.length <= 10^5",
+        "-10^9 <= nums[i] <= 10^9"
       ],
       "hints": [
         "Consider extending non-decreasing runs from left-to-right and right-to-left.",

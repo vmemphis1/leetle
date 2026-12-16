@@ -14,6 +14,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'climb_stairs',
     description:
       'You are climbing a staircase with `n` steps. Each turn you can climb either `1` or `2` steps. Return the number of distinct ways to reach the top.',
+    examples: [
+      { input: 'n = 4', output: '5', explanation: '1+1+1+1, 1+1+2, 1+2+1, 2+1+1, or 2+2.' },
+      { input: 'n = 5', output: '8' },
+    ],
     constraints: ['1 <= n <= 45'],
     hints: [
       'Ways to reach step n = ways(n - 1) + ways(n - 2). That is the Fibonacci sequence!',
@@ -96,6 +100,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'group_anagrams',
     description:
       'Given an array of strings `strs`, group strings that are anagrams of each other together. Return the groups in any order (and strings within each group in any order).',
+    examples: [
+      { input: 'strs = ["cat","tac","dog","act"]', output: '[["cat","tac","act"],["dog"]]' },
+      { input: 'strs = ["a"]', output: '[["a"]]' },
+    ],
     constraints: ['1 <= strs.length <= 2,000', '0 <= strs[i].length <= 100', 'Lowercase English letters'],
     hints: [
       'Two strings are anagrams iff they share the same sorted character signature.',
@@ -178,6 +186,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'top_k_frequent',
     description:
       'Given an integer array `nums` and an integer `k`, return the `k` most frequent elements. You may return the answer in any order; the answer is guaranteed to be unique.',
+    examples: [
+      { input: 'nums = [5, 5, 5, 8, 8, 9], k = 1', output: '[5]', explanation: '5 appears 3 times, more than any other value.' },
+      { input: 'nums = [3, 0, 1, 0], k = 1', output: '[0]' },
+    ],
     constraints: ['1 <= nums.length <= 10,000', '1 <= k <= number of unique elements'],
     hints: [
       'First count frequencies with a Map (or Counter in Python). Note: JS plain objects turn integer keys into strings!',
@@ -260,6 +272,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'coin_change',
     description:
       'Given an array of coin denominations `coins` and a target `amount`, return the fewest number of coins needed to make up `amount`. Return `-1` if that amount cannot be formed.',
+    examples: [
+      { input: 'coins = [1, 5, 10], amount = 12', output: '3', explanation: '10 + 1 + 1 = 12.' },
+      { input: 'coins = [3, 5], amount = 4', output: '-1', explanation: '4 cannot be formed with coins 3 and 5.' },
+    ],
     constraints: ['1 <= coins.length <= 12', '1 <= coins[i] <= 10^4', '0 <= amount <= 5,000'],
     hints: [
       'Greedy (always picking the largest coin) fails on coins = [1, 3, 4], amount = 6 (3+3 = 2 coins, not 4+1+1 = 3).',
@@ -342,6 +358,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'search_rotated',
     description:
       'An ascending array of distinct integers `nums` was rotated at an unknown pivot index (e.g. `[4,5,6,7,0,1,2]`). Given `nums` and `target`, return the index of `target`, or `-1` if it is not present.',
+    examples: [
+      { input: 'nums = [6, 7, 1, 2, 3, 4, 5], target = 2', output: '3', explanation: 'Value 2 is at index 3.' },
+      { input: 'nums = [5, 1, 3], target = 2', output: '-1' },
+    ],
     constraints: ['1 <= nums.length <= 10,000', 'All elements in nums are distinct'],
     hints: [
       'In every split at mid, at least one half — [lo..mid] or [mid..hi] — is strictly sorted.',
@@ -424,6 +444,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'longest_consecutive',
     description:
       'Given an unsorted array of integers `nums`, return the length of the longest sequence of consecutive integer values (e.g., `1, 2, 3, 4`). Duplicate values do not extend the sequence length.',
+    examples: [
+      { input: 'nums = [10, 5, 12, 3, 55, 4, 11, 2]', output: '4', explanation: 'Consecutive run 2, 3, 4, 5 has length 4.' },
+      { input: 'nums = [7, 7, 7]', output: '1', explanation: 'Duplicates do not extend the sequence.' },
+    ],
     constraints: ['0 <= nums.length <= 10,000', '-10^9 <= nums[i] <= 10^9'],
     hints: [
       'Put all numbers in a Set. Only start counting forward from numbers `x` where `x - 1` is NOT in the Set!',
@@ -506,6 +530,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'rob',
     description:
       'Given an array `nums` representing cash in each house along a street, return the maximum amount you can rob tonight without robbing two adjacent houses.',
+    examples: [
+      { input: 'nums = [5, 1, 2, 10]', output: '15', explanation: 'Rob houses 0 and 3: 5 + 10 = 15.' },
+      { input: 'nums = [4, 10, 3]', output: '10', explanation: 'Middle house alone beats 4 + 3 = 7.' },
+    ],
     constraints: ['1 <= nums.length <= 1,000', '0 <= nums[i] <= 400'],
     hints: [
       'At house i, your best total is max(skip house i => prev1, rob house i => prev2 + nums[i]).',
@@ -588,6 +616,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'trap',
     description:
       'Given `n` non-negative integers representing an elevation map where each bar has width `1`, compute how many units of rainwater can be trapped between the bars after raining.',
+    examples: [
+      { input: 'height = [3, 0, 2, 0, 4]', output: '7', explanation: 'Traps 3 + 1 + 3 = 7 units of water.' },
+      { input: 'height = [1, 2, 3, 4]', output: '0', explanation: 'A monotonic slope traps no water.' },
+    ],
     constraints: ['0 <= height.length <= 10,000', '0 <= height[i] <= 10^5'],
     hints: [
       'Water above index i equals max(0, min(maxLeft[i], maxRight[i]) - height[i]).',
@@ -670,6 +702,10 @@ export const PUZZLES_PART_2: Puzzle[] = [
     pythonFunctionName: 'find_median_sorted_arrays',
     description:
       'Given two sorted integer arrays `nums1` and `nums2`, return the median of the combined sorted sequence as a floating-point number (accurate to `1e-5`).',
+    examples: [
+      { input: 'nums1 = [1, 5], nums2 = [2, 3, 4]', output: '3', explanation: 'Merged [1, 2, 3, 4, 5] has median 3.' },
+      { input: 'nums1 = [10], nums2 = [20]', output: '15', explanation: 'Merged [10, 20] has median (10 + 20) / 2 = 15.' },
+    ],
     constraints: ['0 <= nums1.length, nums2.length <= 2,000', '1 <= nums1.length + nums2.length <= 4,000'],
     hints: [
       'Watch out for even total length: average the two middle values using floating-point division (in Python use / 2.0, not // 2!).',

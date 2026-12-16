@@ -88,6 +88,22 @@ export function ProblemPanel({
       <div className="problem-brief">
         <p className="problem-description">{renderInlineCode(puzzle.description)}</p>
 
+        {puzzle.examples && puzzle.examples.length > 0 && (
+          <div className="prompt-examples" aria-label="Examples">
+            {puzzle.examples.map((ex, idx) => (
+              <div key={idx} className="prompt-example">
+                <span className="prompt-example__label">Example {idx + 1}</span>
+                <code className="prompt-example__io">
+                  {ex.input} → <strong>{ex.output}</strong>
+                </code>
+                {ex.explanation && (
+                  <span className="prompt-example__note">{ex.explanation}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         <details className="disclosure">
           <summary className="disclosure__summary">Constraints</summary>
           <ul className="constraints-list">

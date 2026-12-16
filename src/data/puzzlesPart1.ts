@@ -14,6 +14,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'two_sum',
     description:
       'Given an array of integers `nums` and an integer `target`, return the indices of the two distinct elements that add up to `target`. Exactly one valid pair exists; return the indices in any order.',
+    examples: [
+      { input: 'nums = [1, 4, 8, 12], target = 16', output: '[1, 3]', explanation: 'nums[1] + nums[3] = 4 + 12 = 16.' },
+      { input: 'nums = [5, 5], target = 10', output: '[0, 1]' },
+    ],
     constraints: ['2 <= nums.length <= 10,000', '-10^9 <= nums[i], target <= 10^9', 'Cannot use the same element twice'],
     hints: [
       'A nested loop works in O(n²), but storing seen numbers in a hash map lets you find each complement in O(1).',
@@ -96,6 +100,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'is_valid',
     description:
       'Given a string `s` containing only the characters `(`, `)`, `{`, `}`, `[`, and `]`, return `true` if every open bracket is closed by the same type of bracket in the correct nested order, and `false` otherwise.',
+    examples: [
+      { input: 's = "{[()]}"', output: 'true', explanation: 'Every bracket closes in exact reverse order.' },
+      { input: 's = "(]"', output: 'false', explanation: 'Mismatched bracket types.' },
+    ],
     constraints: ['1 <= s.length <= 10,000', 's consists only of bracket characters ()[]{}'],
     hints: [
       'Use a stack (array/list). Push opening brackets (or their expected closing pair) as you scan left to right.',
@@ -178,6 +186,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'max_profit',
     description:
       'Given an array `prices` where `prices[i]` is the stock price on day `i`, choose one day to buy and a later day to sell to maximize profit. Return the maximum profit possible, or `0` if no profit can be made.',
+    examples: [
+      { input: 'prices = [3, 2, 6, 1, 4]', output: '4', explanation: 'Buy at 2, sell at 6 for a profit of 4.' },
+      { input: 'prices = [5, 4, 3, 2]', output: '0', explanation: 'Prices only decline, so no profit is possible.' },
+    ],
     constraints: ['1 <= prices.length <= 10,000', '0 <= prices[i] <= 10^5'],
     hints: [
       'Track the lowest price seen so far as you scan through the days.',
@@ -260,6 +272,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'length_of_longest_substring',
     description:
       'Given a string `s`, return the length of the longest contiguous substring that contains no repeating characters.',
+    examples: [
+      { input: 's = "dvdf"', output: '3', explanation: '"vdf" has length 3 with all unique characters.' },
+      { input: 's = "bbbb"', output: '1', explanation: 'Longest unique substring is "b".' },
+    ],
     constraints: ['0 <= s.length <= 10,000', 's may include letters, digits, spaces, and symbols'],
     hints: [
       'Maintain a sliding window [left, right] with a map of each character’s most recent index.',
@@ -342,6 +358,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'max_sub_array',
     description:
       'Given an integer array `nums`, find the non-empty contiguous subarray with the largest sum and return that sum.',
+    examples: [
+      { input: 'nums = [1, -2, 3, 4, -1, 2]', output: '8', explanation: 'Subarray [3, 4, -1, 2] sums to 8.' },
+      { input: 'nums = [-3, -1, -4]', output: '-1', explanation: 'Must contain at least one element: [-1].' },
+    ],
     constraints: ['1 <= nums.length <= 10,000', '-10^4 <= nums[i] <= 10^4', 'Subarray must contain at least 1 element'],
     hints: [
       'Kadane’s algorithm: at each index, decide whether to extend the running subarray or start fresh at nums[i].',
@@ -424,6 +444,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'is_anagram',
     description:
       'Given two strings `s` and `t`, return `true` if `t` is an anagram of `s` (uses the exact same characters with the exact same frequencies), and `false` otherwise.',
+    examples: [
+      { input: 's = "listen", t = "silent"', output: 'true' },
+      { input: 's = "hello", t = "bello"', output: 'false' },
+    ],
     constraints: ['0 <= s.length, t.length <= 10,000', 'Lowercase English letters'],
     hints: [
       'If s.length !== t.length, return false immediately.',
@@ -506,6 +530,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'product_except_self',
     description:
       'Given an integer array `nums`, return an array `answer` where `answer[i]` is the product of all elements of `nums` except `nums[i]`. Solve it without using division so zeros are handled cleanly.',
+    examples: [
+      { input: 'nums = [2, 3, 4]', output: '[12, 8, 6]' },
+      { input: 'nums = [0, 4, 2]', output: '[8, 0, 0]', explanation: 'Index 0 gets 4 × 2 = 8; all other indices multiply by 0.' },
+    ],
     constraints: ['2 <= nums.length <= 10,000', '-30 <= nums[i] <= 30', 'All products fit in 32-bit signed integers'],
     hints: [
       'Avoid dividing by totalProduct — it breaks as soon as nums contains a zero!',
@@ -588,6 +616,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'merge_intervals',
     description:
       'Given an array of intervals where `intervals[i] = [start, end]`, merge all overlapping (or touching) intervals and return the resulting non-overlapping intervals sorted by start time.',
+    examples: [
+      { input: 'intervals = [[1,4],[0,2],[3,5]]', output: '[[0,5]]', explanation: 'All three intervals merge into [0,5].' },
+      { input: 'intervals = [[1,2],[5,7]]', output: '[[1,2],[5,7]]', explanation: 'Disjoint intervals stay separate.' },
+    ],
     constraints: ['1 <= intervals.length <= 5,000', '0 <= start <= end <= 10^5'],
     hints: [
       'Sort intervals by start time first — input intervals are NOT guaranteed to be sorted!',
@@ -670,6 +702,10 @@ export const PUZZLES_PART_1: Puzzle[] = [
     pythonFunctionName: 'max_area',
     description:
       'Given an integer array `height` of length `n`, find two vertical lines `(i, height[i])` and `(j, height[j])` that together with the x-axis hold the most water: `(j - i) * min(height[i], height[j])`. Return the maximum area.',
+    examples: [
+      { input: 'height = [4, 3, 2, 1, 4]', output: '16', explanation: 'Indices 0 and 4: width 4 × height 4 = 16.' },
+      { input: 'height = [1, 5, 4, 3]', output: '6', explanation: 'Indices 1 and 3: width 2 × min(5, 3) = 6.' },
+    ],
     constraints: ['2 <= height.length <= 10,000', '0 <= height[i] <= 10^4'],
     hints: [
       'Start with two pointers at the widest container: left = 0 and right = n - 1.',

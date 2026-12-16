@@ -86,6 +86,7 @@ function loadStaticBuiltInSlugs() {
 
 function stripHtml(html) {
   return String(html || '')
+    .replace(/<sup[^>]*>(.*?)<\/sup>/gi, '^$1')
     .replace(/<pre[^>]*>/gi, '\n')
     .replace(/<\/pre>/gi, '\n')
     .replace(/<li[^>]*>/gi, '\n- ')
@@ -332,6 +333,10 @@ STRICT REQUIREMENTS:
   "functionName": "${fnName}",
   "pythonFunctionName": "${pyFnName}",
   "description": "<concise 2-4 sentence summary with backtick inline code; self-contained without needing example images>",
+  "examples": [
+    { "input": "<param = value>", "output": "<expected>", "explanation": "<optional brief 1-line explanation>" },
+    { "input": "<param = value>", "output": "<expected>", "explanation": "<optional brief 1-line explanation>" }
+  ],
   "constraints": ["<constraint 1>", "<constraint 2>"],
   "hints": ["<hint 1>", "<hint 2>"],
   "compareMode": "exact" | "unordered" | "unordered2d" | "float",
@@ -354,7 +359,7 @@ STRICT REQUIREMENTS:
   ]
 }
 2. Standalone functions ONLY — NEVER wrap in \`class Solution\` or use \`self\`.
-3. \`tests\` MUST have length 5.
+3. \`examples\` MUST contain 2 concise illustrative examples shown in the prompt, and NONE of the 5 hidden \`tests\` (t1-t5) may reuse the exact same inputs as \`examples\` — all 5 real test cases must be distinct hidden cases.
 4. Every test's \`input\` MUST be an array of positional arguments matching the function parameters (even if there is only 1 parameter, wrap it in a 1-element array, e.g. \`[[1, 2, 3]]\`).
 5. Keep t5 Stress Test reasonably sized (<= 250 elements) so JSON stays compact and browser execution finishes in <50ms.
 6. Every \`referenceSolution\` must run cleanly with zero external imports beyond standard JS/Python builtins (Python harness pre-imports collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any).
@@ -417,6 +422,18 @@ function normalizePuzzleShape(puzzle, question, meta) {
     functionName: fnName,
     pythonFunctionName: pyFnName,
   };
+  if (Array.isArray(normalized.examples)) {
+    normalized.examples = normalized.examples
+      .filter((ex) => ex && typeof ex.input === 'string' && typeof ex.output === 'string')
+      .slice(0, 2)
+      .map((ex) => ({
+        input: ex.input.trim(),
+        output: ex.output.trim(),
+        ...(typeof ex.explanation === 'string' && ex.explanation.trim()
+          ? { explanation: ex.explanation.trim() }
+          : {}),
+      }));
+  }
   if (Array.isArray(normalized.tests) && normalized.tests.length === 5) {
     normalized.tests = normalized.tests.map((tc, i) => ({
       ...tc,

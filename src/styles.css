@@ -703,6 +703,46 @@
     }
   }
 
+  .prompt-examples {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .prompt-example {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-subtle);
+  }
+
+  .prompt-example__label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .prompt-example__io {
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    word-break: break-word;
+
+    & strong {
+      color: var(--accent-green);
+    }
+  }
+
+  .prompt-example__note {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
   .disclosure {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);

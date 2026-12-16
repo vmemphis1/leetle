@@ -17,6 +17,12 @@ export interface TestCase {
   clue: string;
 }
 
+export interface PuzzleExample {
+  input: string;
+  output: string;
+  explanation?: string;
+}
+
 export interface Puzzle {
   id: string;
   slug: string;
@@ -29,6 +35,7 @@ export interface Puzzle {
   functionName: string;
   pythonFunctionName: string;
   description: string;
+  examples?: PuzzleExample[];
   constraints: string[];
   hints: [string, string];
   compareMode: CompareMode;
