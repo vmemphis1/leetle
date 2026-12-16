@@ -163,7 +163,7 @@ describe('Wordle Yellow Near-Miss Closeness Evaluator', () => {
 
 describe('Daily Schedule & Gamification', () => {
   it('assigns Daily #1 on launch date 2026-12-15 to Two Sum', () => {
-    const launch = new Date(2026, 11, 15, 12, 0, 0);
+    const launch = new Date(Date.UTC(2026, 11, 15, 12, 0, 0));
     expect(getDailyNumber(launch)).toBe(1);
     const { puzzle, dailyKey } = getDailyPuzzle(PUZZLES, launch);
     expect(dailyKey).toBe('2026-12-15');
@@ -176,7 +176,7 @@ describe('Daily Schedule & Gamification', () => {
     const progress = {
       puzzleId: puzzle.id,
       mode: 'daily' as const,
-      dailyKey: getLocalDateKey(new Date(2026, 11, 15)),
+      dailyKey: getLocalDateKey(new Date(Date.UTC(2026, 11, 15, 12, 0, 0))),
       status: 'won' as const,
       language: 'python' as const,
       drafts: {},
@@ -216,7 +216,7 @@ describe('Daily Schedule & Gamification', () => {
   });
 
   it('prefers live daily-puzzles.json feed entry and merges into archive without duplicates', () => {
-    const launch = new Date(2026, 11, 15, 12, 0, 0);
+    const launch = new Date(Date.UTC(2026, 11, 15, 12, 0, 0));
     const customDaily: Puzzle = { ...PUZZLES[1], id: 'custom-live-daily', slug: 'custom-live-daily' };
     const feed: DailyPuzzleFeed = {
       updatedAt: '2026-12-15T00:05:00Z',

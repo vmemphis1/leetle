@@ -123,9 +123,12 @@ export function App() {
         return;
       }
 
-      const starter = PUZZLES.find((p) => p.id === prev.puzzleId)?.starterCode[prev.language];
-      const currentDraft = prev.drafts[prev.language];
-      const untouched = prev.attempts.length === 0 && (!currentDraft || currentDraft === starter);
+      const fallbackPuzzle = PUZZLES.find((p) => p.id === prev.puzzleId);
+      const untouched =
+        prev.attempts.length === 0 &&
+        Object.entries(prev.drafts).every(
+          ([lang, code]) => !code || code === fallbackPuzzle?.starterCode[lang as Language],
+        );
       if (untouched) {
         setActivePuzzleId(resolved.puzzle.id);
         setProgress(createFreshProgress(resolved.puzzle, 'daily', prev.language, resolved.dailyKey));

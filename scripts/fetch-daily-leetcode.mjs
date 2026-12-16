@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
  * Fetches today's LeetCode Daily Coding Challenge (or a specific --slug),
- * generates a 5-test Leetle puzzle (JS / TS / Python) via the free-tier Gemini API,
- * strictly verifies all 5 test cases across all 3 languages, and updates public/daily-puzzles.json.
+ * automatically falls back to a fresh compatible live LeetCode problem if today's daily
+ * uses unsupported types (TreeNode/ListNode/class design) or fails verification,
+ * strictly verifies all 5 test cases across JS / TS / Python 3, and updates public/daily-puzzles.json.
  *
  * Usage:
  *   GEMINI_API_KEY=... node scripts/fetch-daily-leetcode.mjs [--slug two-sum] [--date YYYY-MM-DD] [--force]
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -47,6 +48,16 @@ function isSupportedLeetCodeType(rawType) {
   return false;
 }
 
+function writeStepSummary(markdown) {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (!summaryPath) return;
+  try {
+    appendFileSync(summaryPath, `${markdown}\n`, 'utf8');
+  } catch {
+    // Ignore summary write failures outside GitHub Actions
+  }
+}
+
 function parseCliArgs(argv) {
   const opts = { slug: null, date: null, force: false };
   for (let i = 0; i < argv.length; i++) {
@@ -56,6 +67,21 @@ function parseCliArgs(argv) {
     else if (arg === '--date' && argv[i + 1]) opts.date = argv[++i].trim();
   }
   return opts;
+}
+
+function loadStaticBuiltInSlugs() {
+  const slugs = new Set();
+  for (const rel of ['src/data/puzzlesPart1.ts', 'src/data/puzzlesPart2.ts']) {
+    try {
+      const src = readFileSync(resolve(ROOT_DIR, rel), 'utf8');
+      for (const m of src.matchAll(/slug:\s*'([^']+)'/g)) {
+        slugs.add(m[1]);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return slugs;
 }
 
 function stripHtml(html) {
@@ -97,47 +123,39 @@ async function queryLeetCode(query, variables = {}) {
   return json.data;
 }
 
-async function fetchLeetCodeQuestion(slugOverride) {
-  if (slugOverride) {
-    const data = await queryLeetCode(
-      `query questionBySlug($titleSlug: String!) {
-        question(titleSlug: $titleSlug) {
-          questionFrontendId
-          title
-          titleSlug
-          difficulty
-          content
-          topicTags { name }
-          codeSnippets { langSlug code }
-          exampleTestcaseList
-          hints
-          metaData
-        }
-      }`,
-      { titleSlug: slugOverride },
-    );
-    if (!data?.question) {
-      throw new Error(`LeetCode question not found for slug "${slugOverride}"`);
-    }
-    const utcDate = new Date().toISOString().slice(0, 10);
-    return { date: utcDate, question: data.question };
-  }
+const QUESTION_FIELDS = `
+  questionFrontendId
+  title
+  titleSlug
+  difficulty
+  isPaidOnly
+  content
+  topicTags { name }
+  codeSnippets { langSlug code }
+  exampleTestcaseList
+  hints
+  metaData
+`;
 
+async function fetchQuestionBySlug(titleSlug) {
+  const data = await queryLeetCode(
+    `query questionBySlug($titleSlug: String!) {
+      question(titleSlug: $titleSlug) {
+        ${QUESTION_FIELDS}
+      }
+    }`,
+    { titleSlug },
+  );
+  return data?.question ?? null;
+}
+
+async function fetchLeetCodeDaily() {
   const data = await queryLeetCode(
     `query questionOfToday {
       activeDailyCodingChallengeQuestion {
         date
         question {
-          questionFrontendId
-          title
-          titleSlug
-          difficulty
-          content
-          topicTags { name }
-          codeSnippets { langSlug code }
-          exampleTestcaseList
-          hints
-          metaData
+          ${QUESTION_FIELDS}
         }
       }
     }`,
@@ -149,9 +167,80 @@ async function fetchLeetCodeQuestion(slugOverride) {
   return { date: daily.date, question: daily.question };
 }
 
+function hashDateSeed(dateStr) {
+  let h = 2166136261;
+  for (let i = 0; i < dateStr.length; i++) {
+    h ^= dateStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+/**
+ * Fetches a deterministic pool of free, non-tree/non-linked-list live LeetCode candidates
+ * so that even when LeetCode's official daily uses TreeNode/ListNode/Design classes,
+ * Leetle still publishes a brand-new verified real LeetCode problem every single day.
+ */
+async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs) {
+  const skip = (hashDateSeed(targetDate) % 28) * 20;
+  const data = await queryLeetCode(
+    `query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
+      problemsetQuestionList: questionList(
+        categorySlug: $categorySlug
+        limit: $limit
+        skip: $skip
+        filters: $filters
+      ) {
+        questions: data {
+          titleSlug
+          isPaidOnly
+          topicTags { slug }
+        }
+      }
+    }`,
+    {
+      categorySlug: 'algorithms',
+      limit: 30,
+      skip,
+      filters: {},
+    },
+  );
+
+  const rawList = data?.problemsetQuestionList?.questions ?? [];
+  const skipTags = new Set([
+    'tree',
+    'binary-tree',
+    'binary-search-tree',
+    'linked-list',
+    'design',
+    'interactive',
+    'database',
+    'shell',
+    'concurrency',
+  ]);
+
+  const preferred = [];
+  const secondary = [];
+
+  for (const q of rawList) {
+    if (!q?.titleSlug || q.isPaidOnly || excludedSlugs.has(q.titleSlug)) continue;
+    const tags = (q.topicTags || []).map((t) => t.slug);
+    if (tags.some((t) => skipTags.has(t))) {
+      secondary.push(q.titleSlug);
+    } else {
+      preferred.push(q.titleSlug);
+    }
+  }
+
+  return [...preferred, ...secondary].slice(0, 8);
+}
+
 function checkCompatibility(question) {
+  if (question.isPaidOnly) {
+    return { ok: false, reason: 'Premium / paid-only question.' };
+  }
   if (!question.content || !question.metaData) {
-    return { ok: false, reason: 'Missing question content or metadata (possibly premium/locked).' };
+    return { ok: false, reason: 'Missing question content or metadata.' };
   }
   let meta;
   try {
@@ -167,7 +256,10 @@ function checkCompatibility(question) {
     !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(meta.name) ||
     !Array.isArray(meta.params)
   ) {
-    return { ok: false, reason: 'Class/system-design problem (requires stateful methods, not a pure function).' };
+    return {
+      ok: false,
+      reason: 'Class/system-design problem (requires stateful methods, not a pure function).',
+    };
   }
 
   const returnType = meta.return?.type;
@@ -181,7 +273,10 @@ function checkCompatibility(question) {
 
   for (const param of meta.params) {
     if (!isSupportedLeetCodeType(param.type)) {
-      return { ok: false, reason: `Unsupported parameter "${param.name}" of type "${param.type}".` };
+      return {
+        ok: false,
+        reason: `Unsupported parameter "${param.name}" of type "${param.type}".`,
+      };
     }
   }
 
@@ -236,7 +331,7 @@ STRICT REQUIREMENTS:
   "parSeconds": 180 | 240 | 300 | 360,
   "functionName": "${fnName}",
   "pythonFunctionName": "${pyFnName}",
-  "description": "<concise 2-4 sentence summary with backtick inline code>",
+  "description": "<concise 2-4 sentence summary with backtick inline code; self-contained without needing example images>",
   "constraints": ["<constraint 1>", "<constraint 2>"],
   "hints": ["<hint 1>", "<hint 2>"],
   "compareMode": "exact" | "unordered" | "unordered2d" | "float",
@@ -251,17 +346,17 @@ STRICT REQUIREMENTS:
     "python": "<complete optimal standalone def ${pyFnName}>"
   },
   "tests": [
-    { "id": "t1", "label": "Sample 1", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "..." },
-    { "id": "t2", "label": "Sample 2", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "..." },
+    { "id": "t1", "label": "Case 1", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "<Wordle fog-of-war hint>" },
+    { "id": "t2", "label": "Case 2", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": false, "clue": "<Wordle fog-of-war hint>" },
     { "id": "t3", "label": "Edge Case", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint without spoiling the exact answer>" },
     { "id": "t4", "label": "Tricky Case", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint>" },
     { "id": "t5", "label": "Stress Test", "input": [...args], "inputDisplay": "...", "expected": ..., "expectedDisplay": "...", "hidden": true, "clue": "<Wordle fog-of-war hint>" }
   ]
 }
 2. Standalone functions ONLY — NEVER wrap in \`class Solution\` or use \`self\`.
-3. \`tests\` MUST have length 5: t1 & t2 have \`hidden: false\`; t3, t4, t5 have \`hidden: true\`.
+3. \`tests\` MUST have length 5.
 4. Every test's \`input\` MUST be an array of positional arguments matching the function parameters (even if there is only 1 parameter, wrap it in a 1-element array, e.g. \`[[1, 2, 3]]\`).
-5. Keep t5 Stress Test reasonably sized (<= 400 elements) so JSON stays small and browser execution finishes in <50ms.
+5. Keep t5 Stress Test reasonably sized (<= 250 elements) so JSON stays compact and browser execution finishes in <50ms.
 6. Every \`referenceSolution\` must run cleanly with zero external imports beyond standard JS/Python builtins (Python harness pre-imports collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any).
 7. Double-check all 5 \`expected\` values mathematically so all 3 reference solutions agree 100%.${retrySection}`;
 }
@@ -306,6 +401,42 @@ async function generateWithGemini(prompt) {
     .replace(/\s*```$/, '')
     .trim();
   return JSON.parse(cleaned);
+}
+
+function normalizePuzzleShape(puzzle, question, meta) {
+  if (!puzzle || typeof puzzle !== 'object') return puzzle;
+  const fnName = meta.name;
+  const pyFnName = toSnakeCase(fnName);
+  const normalized = {
+    ...puzzle,
+    id: question.titleSlug,
+    slug: question.titleSlug,
+    number: Number(question.questionFrontendId) || puzzle.number || 999,
+    title: question.title,
+    difficulty: question.difficulty,
+    functionName: fnName,
+    pythonFunctionName: pyFnName,
+  };
+  if (Array.isArray(normalized.tests) && normalized.tests.length === 5) {
+    normalized.tests = normalized.tests.map((tc, i) => ({
+      ...tc,
+      id: `t${i + 1}`,
+      hidden: i >= 2,
+      inputDisplay:
+        typeof tc.inputDisplay === 'string' && tc.inputDisplay.trim()
+          ? tc.inputDisplay
+          : JSON.stringify(tc.input),
+      expectedDisplay:
+        typeof tc.expectedDisplay === 'string' && tc.expectedDisplay.trim()
+          ? tc.expectedDisplay
+          : JSON.stringify(tc.expected),
+      clue:
+        typeof tc.clue === 'string' && tc.clue.trim()
+          ? tc.clue
+          : 'Check edge conditions and return format.',
+    }));
+  }
+  return normalized;
 }
 
 function canonicalSortKey(item) {
@@ -443,9 +574,6 @@ function validateAndVerifyPuzzle(puzzle) {
     errors.push('tests must contain exactly 5 test cases');
     return errors;
   }
-  if (puzzle.tests.filter((t) => !t.hidden).length !== 2) {
-    errors.push('tests must have exactly 2 visible (hidden: false) and 3 hidden cases');
-  }
   if (!Array.isArray(puzzle.hints) || puzzle.hints.length !== 2) {
     errors.push('hints must contain exactly 2 strings');
   }
@@ -475,7 +603,6 @@ function validateAndVerifyPuzzle(puzzle) {
     }
   };
 
-  // 1. JavaScript
   try {
     const jsOut = runJsInVm(puzzle.referenceSolution.javascript, puzzle.functionName, puzzle.tests);
     checkOutputs('JavaScript', jsOut);
@@ -483,7 +610,6 @@ function validateAndVerifyPuzzle(puzzle) {
     errors.push(`JavaScript execution failed: ${err.message}`);
   }
 
-  // 2. TypeScript (transpiled with Sucrase, matching the browser runner)
   try {
     const transpiled = transform(puzzle.referenceSolution.typescript, {
       transforms: ['typescript'],
@@ -495,7 +621,6 @@ function validateAndVerifyPuzzle(puzzle) {
     errors.push(`TypeScript execution failed: ${err.message}`);
   }
 
-  // 3. Python 3
   try {
     const pyOut = runPython(puzzle.referenceSolution.python, puzzle.pythonFunctionName, puzzle.tests);
     checkOutputs('Python', pyOut);
@@ -504,6 +629,27 @@ function validateAndVerifyPuzzle(puzzle) {
   }
 
   return errors;
+}
+
+async function synthesizeAndVerify(question, meta, maxAttempts = 2) {
+  let lastErrors = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    console.log(
+      `Generating 5-test Leetle puzzle for #${question.questionFrontendId} ${question.title} with ${GEMINI_MODEL} (attempt ${attempt}/${maxAttempts})...`,
+    );
+    const prompt = buildGeminiPrompt(question, meta, lastErrors);
+    const rawPuzzle = await generateWithGemini(prompt);
+    const puzzle = normalizePuzzleShape(rawPuzzle, question, meta);
+    const errors = validateAndVerifyPuzzle(puzzle);
+
+    if (errors.length === 0) {
+      return { ok: true, puzzle };
+    }
+
+    lastErrors = errors.join('\n');
+    console.warn(`Verification failed on attempt ${attempt}:\n${lastErrors}`);
+  }
+  return { ok: false, error: lastErrors || 'Verification failed' };
 }
 
 function readFeed() {
@@ -534,48 +680,103 @@ function writeFeed(feed) {
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const feed = readFeed();
+  const usedSlugs = new Set([
+    ...loadStaticBuiltInSlugs(),
+    ...Object.values(feed.byDate).map((p) => p?.slug).filter(Boolean),
+  ]);
+
+  let targetDate;
+  let primaryQuestion;
+
+  if (opts.slug) {
+    console.log(`Fetching LeetCode problem "${opts.slug}"...`);
+    primaryQuestion = await fetchQuestionBySlug(opts.slug);
+    if (!primaryQuestion) {
+      throw new Error(`LeetCode question not found for slug "${opts.slug}"`);
+    }
+    targetDate = opts.date || new Date().toISOString().slice(0, 10);
+  } else {
+    console.log('Fetching today’s LeetCode Daily Coding Challenge...');
+    const daily = await fetchLeetCodeDaily();
+    targetDate = opts.date || daily.date;
+    primaryQuestion = daily.question;
+  }
 
   console.log(
-    opts.slug
-      ? `Fetching LeetCode problem "${opts.slug}"...`
-      : 'Fetching today’s LeetCode Daily Coding Challenge...',
+    `LeetCode Daily (${targetDate}): #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} [${primaryQuestion.difficulty}]`,
   );
 
-  const { date: leetcodeDate, question } = await fetchLeetCodeQuestion(opts.slug);
-  const targetDate = opts.date || leetcodeDate;
-
-  console.log(`LeetCode Daily (${targetDate}): #${question.questionFrontendId} ${question.title} [${question.difficulty}]`);
-
   if (!opts.force && feed.byDate[targetDate]) {
-    console.log(`Already have a verified puzzle for ${targetDate} (${feed.byDate[targetDate].title}). Skipping.`);
+    const existing = feed.byDate[targetDate];
+    console.log(`Already have a verified puzzle for ${targetDate} (${existing.title}). Skipping.`);
+    writeStepSummary(
+      `### Leetle Daily Sync (${targetDate})\n- Already synced: **#${existing.number} ${existing.title}** (${existing.difficulty})`,
+    );
     return;
   }
 
-  const compat = checkCompatibility(question);
-  if (!compat.ok) {
-    console.log(`Skipping ${question.titleSlug} (${compat.reason}). Leetle will use its curated daily fallback.`);
-    return;
-  }
+  const notes = [];
+  const primaryCompat = checkCompatibility(primaryQuestion);
 
-  let lastErrors = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    console.log(`Generating 5-test Leetle puzzle with ${GEMINI_MODEL} (attempt ${attempt}/2)...`);
-    const prompt = buildGeminiPrompt(question, compat.meta, lastErrors);
-    const puzzle = await generateWithGemini(prompt);
-    const errors = validateAndVerifyPuzzle(puzzle);
-
-    if (errors.length === 0) {
-      feed.byDate[targetDate] = puzzle;
+  if (primaryCompat.ok) {
+    const result = await synthesizeAndVerify(primaryQuestion, primaryCompat.meta, 2);
+    if (result.ok) {
+      feed.byDate[targetDate] = result.puzzle;
       writeFeed(feed);
-      console.log(`Verified 5/5 tests in JS, TS, and Python! Saved ${puzzle.title} for ${targetDate}.`);
+      console.log(
+        `Verified 5/5 tests in JS, TS, and Python! Saved ${result.puzzle.title} for ${targetDate}.`,
+      );
+      writeStepSummary(
+        `### Leetle Daily Sync (${targetDate})\n- Source: Official LeetCode Daily **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅`,
+      );
       return;
     }
-
-    lastErrors = errors.join('\n');
-    console.warn(`Verification failed on attempt ${attempt}:\n${lastErrors}`);
+    notes.push(`Official daily #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} failed verification: ${result.error}`);
+  } else {
+    notes.push(`Official daily #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} skipped: ${primaryCompat.reason}`);
+    console.log(`Primary daily incompatible (${primaryCompat.reason}). Searching for a fresh compatible LeetCode problem...`);
   }
 
-  console.warn(`Could not verify generated puzzle for ${question.titleSlug} after 2 attempts. Keeping existing feed unchanged.`);
+  // If manual --slug was explicitly requested, fail loudly instead of substituting another problem
+  if (opts.slug) {
+    writeStepSummary(`### Leetle Daily Sync Failed (${targetDate})\n- ${notes.join('\n- ')}`);
+    throw new Error(notes.join(' | '));
+  }
+
+  // Automatic live LeetCode fallback: pick a fresh compatible real LeetCode problem so every day gets a new puzzle
+  usedSlugs.add(primaryQuestion.titleSlug);
+  const candidateSlugs = await fetchFallbackCandidateSlugs(targetDate, usedSlugs);
+  console.log(`Evaluating ${candidateSlugs.length} live LeetCode fallback candidates...`);
+
+  for (const slug of candidateSlugs) {
+    try {
+      const candidate = await fetchQuestionBySlug(slug);
+      if (!candidate) continue;
+      const compat = checkCompatibility(candidate);
+      if (!compat.ok) {
+        console.log(`Skipping candidate ${slug}: ${compat.reason}`);
+        continue;
+      }
+      const result = await synthesizeAndVerify(candidate, compat.meta, 2);
+      if (result.ok) {
+        feed.byDate[targetDate] = result.puzzle;
+        writeFeed(feed);
+        console.log(
+          `Verified fallback #${result.puzzle.number} ${result.puzzle.title} (5/5 in JS, TS, Python) for ${targetDate}!`,
+        );
+        writeStepSummary(
+          `### Leetle Daily Sync (${targetDate})\n- ${notes.join('\n- ')}\n- Auto-selected live LeetCode fallback: **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅`,
+        );
+        return;
+      }
+      notes.push(`Fallback ${slug} failed verification`);
+    } catch (err) {
+      notes.push(`Fallback ${slug} error: ${err.message}`);
+    }
+  }
+
+  writeStepSummary(`### Leetle Daily Sync Failed (${targetDate})\n- ${notes.join('\n- ')}`);
+  throw new Error(`Could not produce a verified LeetCode puzzle for ${targetDate}: ${notes.join(' | ')}`);
 }
 
 main().catch((err) => {

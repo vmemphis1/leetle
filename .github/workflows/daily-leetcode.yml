@@ -2,8 +2,10 @@ name: Daily LeetCode Sync & Deploy
 
 on:
   schedule:
-    # Runs every day at 00:05 UTC (5 minutes after LeetCode rolls its daily question)
-    - cron: '5 0 * * *'
+    # Runs at 00:17 UTC (off-peak, 17m after LeetCode rolls) with a 02:17 UTC safety retry
+    # (Idempotent: skips immediately if today's date is already synced)
+    - cron: '17 0 * * *'
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       slug:

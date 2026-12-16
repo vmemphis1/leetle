@@ -1,20 +1,11 @@
 import type { Puzzle } from '../types';
 
-// Launch epoch: Dec 15, 2026 = Leetle #1
-const EPOCH_YEAR = 2026;
-const EPOCH_MONTH = 11; // 0-indexed (December)
-const EPOCH_DAY = 15;
+// Launch epoch: Dec 15, 2026 UTC = Leetle #1 (aligned with LeetCode's 00:00 UTC daily rollover)
+const EPOCH_UTC_MS = Date.UTC(2026, 11, 15);
 
 export interface DailyPuzzleFeed {
   updatedAt: string | null;
   byDate: Record<string, Puzzle>;
-}
-
-export function getLocalDateKey(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export function getUtcDateKey(date: Date = new Date()): string {
@@ -24,17 +15,19 @@ export function getUtcDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getLocalDateKey(date: Date = new Date()): string {
+  return getUtcDateKey(date);
+}
+
 export function getPreviousDateKey(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() - 1);
-  return getLocalDateKey(dt);
+  const dt = new Date(Date.UTC(y, m - 1, d - 1));
+  return getUtcDateKey(dt);
 }
 
 export function getDailyNumber(date: Date = new Date()): number {
-  const utcToday = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const utcEpoch = Date.UTC(EPOCH_YEAR, EPOCH_MONTH, EPOCH_DAY);
-  const diffDays = Math.floor((utcToday - utcEpoch) / 86_400_000);
+  const utcToday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const diffDays = Math.floor((utcToday - EPOCH_UTC_MS) / 86_400_000);
   return Math.max(1, diffDays + 1);
 }
 
@@ -48,7 +41,7 @@ export function getDailyPuzzle(puzzles: Puzzle[], date: Date = new Date()): {
   return {
     puzzle: puzzles[idx],
     dailyNumber,
-    dailyKey: getLocalDateKey(date),
+    dailyKey: getUtcDateKey(date),
   };
 }
 
@@ -63,8 +56,7 @@ export function resolveDailyPuzzle(
   isLiveDaily: boolean;
 } {
   const fallback = getDailyPuzzle(staticPuzzles, date);
-  const utcKey = getUtcDateKey(date);
-  const live = feed?.byDate?.[fallback.dailyKey] ?? feed?.byDate?.[utcKey] ?? null;
+  const live = feed?.byDate?.[fallback.dailyKey] ?? null;
 
   if (live && live.id && Array.isArray(live.tests) && live.tests.length === 5) {
     return {
@@ -121,8 +113,15 @@ export async function loadDailyFeed(): Promise<DailyPuzzleFeed | null> {
 }
 
 export function getTimeUntilNextDaily(now: Date = new Date()): string {
-  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
-  const diffSec = Math.max(0, Math.floor((nextMidnight.getTime() - now.getTime()) / 1000));
+  const nextUtcMidnight = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+    0,
+    0,
+    0,
+  );
+  const diffSec = Math.max(0, Math.floor((nextUtcMidnight - now.getTime()) / 1000));
   const hrs = String(Math.floor(diffSec / 3600)).padStart(2, '0');
   const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
   const secs = String(diffSec % 60).padStart(2, '0');
