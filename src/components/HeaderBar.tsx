@@ -1,10 +1,9 @@
-import { Flame, Library, Moon, Sun } from 'lucide-react';
+import { Flame, Moon, Sun } from 'lucide-react';
 import type { PlayerStats } from '../types';
 import { getRankForXp } from '../utils/gamification';
 
 interface HeaderBarProps {
   mode: 'daily' | 'practice';
-  dailyNumber: number;
   dailyCompleted: boolean;
   stats: PlayerStats;
   isDark: boolean;
@@ -16,7 +15,6 @@ interface HeaderBarProps {
 
 export function HeaderBar({
   mode,
-  dailyNumber,
   dailyCompleted,
   stats,
   isDark,
@@ -37,7 +35,7 @@ export function HeaderBar({
             onClick={onSelectDaily}
             aria-current={mode === 'daily' ? 'page' : undefined}
           >
-            <span>Daily #{dailyNumber}</span>
+            <span>Daily</span>
             {dailyCompleted && <span className="mode-switch__dot" aria-label="Solved" />}
           </button>
           <button
@@ -46,7 +44,6 @@ export function HeaderBar({
             onClick={onOpenArchive}
             aria-current={mode === 'practice' ? 'page' : undefined}
           >
-            <Library size={14} aria-hidden="true" />
             <span>Practice</span>
           </button>
         </nav>

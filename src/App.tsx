@@ -477,7 +477,6 @@ export function App() {
 
       <HeaderBar
         mode={mode}
-        dailyNumber={dailyInfo.dailyNumber}
         dailyCompleted={Boolean(dailyCompleted)}
         stats={stats}
         isDark={isDark}
