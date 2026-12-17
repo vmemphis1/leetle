@@ -42,7 +42,7 @@
   - Instant guest play via `localStorage`, or optional one-click **Google Sign-In** backed by **Cloud Firestore Standard Edition** with strict owner-only security rules (`firestore.rules`) and conflict-free merging of guest & cloud progress.
 - **Automated Daily LeetCode Pipeline:**
   - Triggered once daily at `00:05 UTC` via GitHub Actions (`workflow_dispatch`).
-  - Fetches LeetCode's live daily challenge (automatically falling back to a fresh compatible live LeetCode problem if the daily uses custom classes like `TreeNode`/`ListNode`), synthesizes 5 hidden tests + 2 distinct examples + JS/TS/Python solutions, **verifies 5/5 passes in all 3 languages before accepting**, commits `public/daily-puzzles.json`, and deploys to Firebase Hosting.
+  - Fetches LeetCode's live daily challenge (automatically falling back to a fresh compatible live LeetCode problem if the daily uses custom classes like `TreeNode`/`ListNode`), synthesizes 5 hidden tests + 2 distinct examples + JS/TS/Python solutions, **verifies 5/5 passes in all 3 languages before accepting**, then **cross-checks every expected value against an independent brute-force solver** that is written from the original statement without seeing the tests' answers or the generated solutions. Any disagreement rejects the puzzle and goes through the usual retry and fallback. Finally it commits `public/daily-puzzles.json` and deploys to Firebase Hosting.
 
 ---
 
@@ -82,4 +82,6 @@ npm run deploy
 GEMINI_API_KEY=your_key npm run sync:daily
 # Or target a specific LeetCode slug:
 GEMINI_API_KEY=your_key node scripts/fetch-daily-leetcode.mjs --slug two-sum --force
+# Optional: use a different model for the independent brute-force cross-check
+GEMINI_API_KEY=your_key GEMINI_VERIFIER_MODEL=gemini-model-id npm run sync:daily
 ```
