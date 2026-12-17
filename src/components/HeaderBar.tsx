@@ -1,16 +1,28 @@
-import { Flame, Moon, Sun } from 'lucide-react';
+import { Cloud, Flame, LogOut, Moon, Sun } from 'lucide-react';
 import type { PlayerStats } from '../types';
 import { getRankForXp } from '../utils/gamification';
+
+export interface AuthUserSummary {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+}
 
 interface HeaderBarProps {
   mode: 'daily' | 'practice';
   dailyCompleted: boolean;
   stats: PlayerStats;
   isDark: boolean;
+  authAvailable: boolean;
+  authUser: AuthUserSummary | null;
+  authBusy: boolean;
   onSelectDaily: () => void;
   onOpenArchive: () => void;
   onToggleTheme: () => void;
   onOpenStats: () => void;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
 export function HeaderBar({
@@ -18,12 +30,18 @@ export function HeaderBar({
   dailyCompleted,
   stats,
   isDark,
+  authAvailable,
+  authUser,
+  authBusy,
   onSelectDaily,
   onOpenArchive,
   onToggleTheme,
   onOpenStats,
+  onSignIn,
+  onSignOut,
 }: HeaderBarProps) {
   const { current: rank } = getRankForXp(stats.xp);
+  const initial = (authUser?.displayName || authUser?.email || 'U').slice(0, 1).toUpperCase();
 
   return (
     <header className="topbar">
@@ -83,6 +101,69 @@ export function HeaderBar({
         >
           {isDark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
         </button>
+
+        {authAvailable && !authUser && (
+          <button
+            type="button"
+            className="auth-btn"
+            onClick={onSignIn}
+            disabled={authBusy}
+          >
+            {authBusy ? 'Signing in…' : 'Sign in'}
+          </button>
+        )}
+
+        {authAvailable && authUser && (
+          <>
+            <button
+              type="button"
+              className="avatar-btn"
+              popoverTarget="leetle-account-popover"
+              aria-label={`Account: ${authUser.displayName || authUser.email || 'Signed in'}`}
+            >
+              {authUser.photoURL ? (
+                <img
+                  src={authUser.photoURL}
+                  alt=""
+                  width={26}
+                  height={26}
+                  referrerPolicy="no-referrer"
+                  className="avatar-btn__img"
+                />
+              ) : (
+                <span className="avatar-btn__fallback" aria-hidden="true">
+                  {initial}
+                </span>
+              )}
+              <span className="avatar-btn__sync-dot" aria-hidden="true" />
+            </button>
+
+            <div
+              id="leetle-account-popover"
+              className="account-popover"
+              {...({ popover: 'auto' } as Record<string, string>)}
+            >
+              <div className="account-popover__info">
+                <strong>{authUser.displayName || 'Player'}</strong>
+                {authUser.email && <span>{authUser.email}</span>}
+              </div>
+              <div className="account-popover__status">
+                <Cloud size={13} aria-hidden="true" />
+                <span>{authBusy ? 'Syncing…' : 'Synced across devices'}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn--subtle btn--sm account-popover__signout"
+                popoverTarget="leetle-account-popover"
+                popoverTargetAction="hide"
+                onClick={onSignOut}
+              >
+                <LogOut size={14} aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

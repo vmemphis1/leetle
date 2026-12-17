@@ -19,6 +19,12 @@ import {
   buildShareText,
   createInitialStats,
 } from '../utils/gamification';
+import {
+  mergePlayerStats,
+  mergePuzzleProgress,
+  parseFirestoreProgressId,
+  toFirestoreProgressId,
+} from '../lib/cloudSync';
 
 function executeJsSync(code: string, puzzle: Puzzle): RawTestExecution[] {
   const factory = new Function(
@@ -230,6 +236,75 @@ describe('Daily Schedule & Gamification', () => {
     const merged = mergePuzzleBank(PUZZLES, feed);
     expect(merged.length).toBe(PUZZLES.length + 1);
     expect(merged[0].id).toBe('custom-live-daily');
+  });
+
+  it('merges local guest stats and cloud stats without losing streaks, badges, or attempts', () => {
+    const local = {
+      ...createInitialStats(),
+      xp: 300,
+      totalSolved: 2,
+      totalPlayed: 2,
+      dailyStreak: 2,
+      maxStreak: 2,
+      lastDailySolvedKey: '2026-12-16',
+      guessDistribution: [1, 1, 0, 0, 0, 0] as [number, number, number, number, number, number],
+      languagesSolved: ['javascript' as const],
+      solvedPuzzleIds: ['two-sum', 'valid-parentheses'],
+      badges: ['one_shot' as const],
+    };
+    const remote = {
+      ...createInitialStats(),
+      xp: 450,
+      totalSolved: 3,
+      totalPlayed: 4,
+      dailyStreak: 1,
+      maxStreak: 4,
+      lastDailySolvedKey: '2026-12-15',
+      guessDistribution: [0, 2, 1, 0, 0, 0] as [number, number, number, number, number, number],
+      languagesSolved: ['python' as const],
+      solvedPuzzleIds: ['two-sum', 'coin-change'],
+      badges: ['speed_demon' as const],
+    };
+
+    const merged = mergePlayerStats(local, remote);
+    expect(merged.xp).toBe(450);
+    expect(merged.dailyStreak).toBe(2); // Newer lastDailySolvedKey wins
+    expect(merged.maxStreak).toBe(4);
+    expect(merged.lastDailySolvedKey).toBe('2026-12-16');
+    expect(merged.languagesSolved).toEqual(expect.arrayContaining(['javascript', 'python']));
+    expect(merged.solvedPuzzleIds).toEqual(
+      expect.arrayContaining(['two-sum', 'valid-parentheses', 'coin-change']),
+    );
+    expect(merged.badges).toEqual(expect.arrayContaining(['one_shot', 'speed_demon']));
+
+    const docId = toFirestoreProgressId('daily', '2026-12-16');
+    expect(docId).toBe('daily_2026-12-16');
+    expect(parseFirestoreProgressId(docId)).toEqual({ mode: 'daily', idOrDate: '2026-12-16' });
+
+    const playing = {
+      puzzleId: 'two-sum',
+      mode: 'daily' as const,
+      dailyKey: '2026-12-16',
+      status: 'playing' as const,
+      attempts: [],
+      drafts: { javascript: '// draft' },
+      language: 'javascript' as const,
+      hintsUnlocked: 0,
+      elapsedSeconds: 12,
+      startedAt: 1000,
+    };
+    const won = {
+      ...playing,
+      status: 'won' as const,
+      drafts: { python: 'def two_sum(): pass' },
+      hintsUnlocked: 1,
+      completedAt: 2000,
+    };
+    const mergedProg = mergePuzzleProgress(playing, won);
+    expect(mergedProg?.status).toBe('won');
+    expect(mergedProg?.drafts.javascript).toBe('// draft');
+    expect(mergedProg?.drafts.python).toBe('def two_sum(): pass');
+    expect(mergedProg?.hintsUnlocked).toBe(1);
   });
 });
 

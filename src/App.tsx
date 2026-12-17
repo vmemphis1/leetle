@@ -28,9 +28,17 @@ import {
   savePuzzleProgress,
 } from './utils/gamification';
 import { launchConfetti } from './utils/confetti';
+import {
+  pullAndMergeCloudData,
+  pushProgressToCloud,
+  pushStatsToCloud,
+  signInWithGoogle,
+  signOutUser,
+  subscribeAuth,
+} from './lib/cloudSync';
 import { ArchiveModal } from './components/ArchiveModal';
 import { CodeEditor } from './components/CodeEditor';
-import { HeaderBar } from './components/HeaderBar';
+import { HeaderBar, type AuthUserSummary } from './components/HeaderBar';
 import { ProblemPanel } from './components/ProblemPanel';
 import { ResultsModal } from './components/ResultsModal';
 import { StatsModal } from './components/StatsModal';
@@ -88,6 +96,14 @@ export function App() {
   modeRef.current = mode;
   const [activePuzzleId, setActivePuzzleId] = useState<string>(dailyInfo.puzzle.id);
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+
+  const [authAvailable, setAuthAvailable] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const authUserRef = useRef<AuthUserSummary | null>(null);
+  authUserRef.current = authUser;
 
   const activePuzzle = useMemo(
     () => allPuzzles.find((p) => p.id === activePuzzleId) ?? dailyInfo.puzzle,
@@ -95,6 +111,8 @@ export function App() {
   );
 
   const storageId = mode === 'daily' ? dailyInfo.dailyKey : activePuzzle.id;
+  const storageIdRef = useRef(storageId);
+  storageIdRef.current = storageId;
 
   const [progress, setProgress] = useState<PuzzleProgress>(() => {
     const existing = loadPuzzleProgress('daily', dailyInfo.dailyKey);
@@ -164,6 +182,56 @@ export function App() {
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Subscribe to Firebase Auth & automatically merge/sync progress across devices
+  useEffect(() => {
+    let active = true;
+    let unsubscribe = () => {};
+
+    void subscribeAuth((user, available) => {
+      if (!active) return;
+      setAuthAvailable(available);
+
+      if (!user) {
+        setAuthUser(null);
+        return;
+      }
+
+      const summary: AuthUserSummary = {
+        uid: user.uid,
+        displayName: user.displayName,
+        email: user.email,
+        photoURL: user.photoURL,
+      };
+      setAuthUser(summary);
+      setAuthBusy(true);
+
+      void pullAndMergeCloudData(user.uid, statsRef.current)
+        .then(({ mergedStats, mergedProgressByKey }) => {
+          if (!active) return;
+          setStats(mergedStats);
+          const currentKey = `${modeRef.current}:${storageIdRef.current}`;
+          const mergedActive = mergedProgressByKey.get(currentKey);
+          if (mergedActive && mergedActive.puzzleId === progressRef.current.puzzleId) {
+            setProgress(mergedActive);
+          }
+        })
+        .catch(() => {
+          // Local storage remains the safe fallback if Firestore is temporarily offline
+        })
+        .finally(() => {
+          if (active) setAuthBusy(false);
+        });
+    }).then((unsub) => {
+      if (active) unsubscribe = unsub;
+      else unsub();
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Track Python worker status
@@ -350,12 +418,45 @@ export function App() {
     setIsDark(getEffectiveDark());
   };
 
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    try {
+      await signInWithGoogle();
+      pushToast('Signed in — syncing progress across devices.', 'success');
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        pushToast('Add this domain to Firebase Auth Authorized Domains.', 'warn');
+      } else {
+        pushToast('Sign-in failed. Please try again.', 'warn');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+      pushToast('Signed out.');
+    } catch {
+      pushToast('Could not sign out.', 'warn');
+    }
+  };
+
   const handleUnlockHint = () => {
     if (progress.hintsUnlocked >= activePuzzle.hints.length) return;
-    setProgress((prev) => ({
-      ...prev,
-      hintsUnlocked: Math.min(activePuzzle.hints.length, prev.hintsUnlocked + 1),
-    }));
+    const nextProgress: PuzzleProgress = {
+      ...progress,
+      hintsUnlocked: Math.min(activePuzzle.hints.length, progress.hintsUnlocked + 1),
+    };
+    setProgress(nextProgress);
+    if (authUserRef.current) {
+      void pushProgressToCloud(authUserRef.current.uid, mode, storageId, nextProgress).catch(() => {});
+    }
   };
 
   const fnNameForLang =
@@ -438,6 +539,10 @@ export function App() {
         setStats(outcome.nextStats);
         setNewlyEarnedBadges(outcome.newBadges);
 
+        if (authUserRef.current) {
+          void pushStatsToCloud(authUserRef.current.uid, outcome.nextStats).catch(() => {});
+        }
+
         if (nextStatus === 'won') {
           window.setTimeout(() => launchConfetti(), 560);
         }
@@ -453,11 +558,14 @@ export function App() {
       }
 
       setProgress(nextProgress);
+      if (authUserRef.current) {
+        void pushProgressToCloud(authUserRef.current.uid, mode, storageId, nextProgress).catch(() => {});
+      }
       window.setTimeout(() => setAnimatingRowIdx(null), 950);
     } finally {
       setIsRunning(false);
     }
-  }, [activePuzzle, currentCode, fnNameForLang, isRunning, progress, pushToast, stats]);
+  }, [activePuzzle, currentCode, fnNameForLang, isRunning, mode, progress, pushToast, stats, storageId]);
 
   const latestAttempt = progress.attempts.at(-1) ?? null;
   const inspectorResults = latestAttempt?.results ?? null;
@@ -480,10 +588,15 @@ export function App() {
         dailyCompleted={Boolean(dailyCompleted)}
         stats={stats}
         isDark={isDark}
+        authAvailable={authAvailable}
+        authUser={authUser}
+        authBusy={authBusy}
         onSelectDaily={handleSelectDaily}
         onOpenArchive={() => setArchiveOpen(true)}
         onToggleTheme={handleToggleTheme}
         onOpenStats={() => setStatsOpen(true)}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
       />
 
       <main className="workspace">

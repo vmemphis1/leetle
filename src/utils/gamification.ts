@@ -317,3 +317,36 @@ export function savePuzzleProgress(
     // Ignore storage failures
   }
 }
+
+export function loadAllLocalProgress(): Array<{
+  mode: 'daily' | 'practice';
+  idOrDate: string;
+  progress: PuzzleProgress;
+}> {
+  const entries: Array<{
+    mode: 'daily' | 'practice';
+    idOrDate: string;
+    progress: PuzzleProgress;
+  }> = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(PROGRESS_PREFIX)) continue;
+      const rest = key.slice(PROGRESS_PREFIX.length);
+      const colonIdx = rest.indexOf(':');
+      if (colonIdx <= 0) continue;
+      const mode = rest.slice(0, colonIdx);
+      const idOrDate = rest.slice(colonIdx + 1);
+      if ((mode !== 'daily' && mode !== 'practice') || !idOrDate) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as PuzzleProgress;
+      if (parsed && typeof parsed.puzzleId === 'string') {
+        entries.push({ mode, idOrDate, progress: parsed });
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return entries;
+}

@@ -1,0 +1,336 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Leetle is a single-player daily coding Wordle game using Firebase Auth
+// (Google Sign-In) and Cloud Firestore Standard Edition strictly for
+// private per-user cross-device progress sync. There are no public
+// profiles, no shared collections, no PII stored in Firestore, and no
+// admin or elevated roles.
+//
+// Collection: users
+// Document ID: {userId} (must match request.auth.uid)
+// Access: owner-only get/create/update/delete; list explicitly denied.
+// Fields (all required; strict allowlist — no extraneous fields):
+//   - xp: int (0..10000000) - total earned XP
+//   - totalSolved: int (0..100000) - total puzzles solved
+//   - totalPlayed: int (0..100000) - total completed puzzles played
+//   - dailyStreak: int (0..10000) - current consecutive daily solve streak
+//   - maxStreak: int (0..10000) - best daily solve streak
+//   - lastDailySolvedKey: null | string (YYYY-MM-DD, length 10) - last daily UTC date solved
+//   - guessDistribution: list[6] of int (0..100000) - solves by attempt 1..6
+//   - languagesSolved: list (size 0..3) of 'javascript' | 'typescript' | 'python'
+//   - solvedPuzzleIds: list (size 0..500) of puzzle ID strings (1..120 chars)
+//   - badges: list (size 0..10) of valid BadgeId enum strings
+//   - updatedAt: timestamp - last sync timestamp
+//
+// Collection: users/{userId}/progress
+// Document ID: {progressId} (1..120 chars, e.g. daily_2026-12-17 or practice_two-sum)
+// Access: owner-only read (get + list for login sync), create, update, delete.
+// Fields (strict allowlist — no extraneous fields):
+//   - puzzleId: string (required, 1..120 chars) - puzzle identifier
+//   - mode: string (required, immutable on update, 'daily' | 'practice')
+//   - dailyKey: null | string (optional, YYYY-MM-DD, length 10)
+//   - status: string (required, 'playing' | 'won' | 'lost')
+//   - attempts: list (required, size 0..6) of validated AttemptRecord maps
+//   - drafts: map (required, size 0..3, keys subset of ['javascript', 'typescript', 'python'],
+//       each value string <= 20000 chars)
+//   - language: string (required, 'javascript' | 'typescript' | 'python')
+//   - hintsUnlocked: int (required, 0..2)
+//   - elapsedSeconds: int (required, 0..86400)
+//   - startedAt: int (required, 0..9999999999999, epoch ms)
+//   - completedAt: null | int (optional, 0..9999999999999, epoch ms)
+//   - xpEarned: null | int (optional, 0..10000)
+//   - xpBreakdown: null | map (optional, strict XpBreakdown schema)
+//   - updatedAt: timestamp (required) - last sync timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated caller strictly owns the userId path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Ensure all required top-level fields are present in the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Enforce strict schema allowlist (block extraneous/arbitrary fields)
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate supported Leetle programming language enum
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['javascript', 'typescript', 'python'];
+    }
+
+    // Validate UTC date key format (YYYY-MM-DD, strictly 10 chars)
+    function isValidDateKey(val) {
+      return val is string &&
+             val.size() == 10 &&
+             val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validate puzzle ID string bounds
+    function isValidPuzzleId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 120;
+    }
+
+    // Validate progress document ID bounds
+    function isValidProgressId(progressId) {
+      return progressId is string && progressId.size() >= 1 && progressId.size() <= 120;
+    }
+
+    // Validate non-negative epoch millisecond timestamp (up to year 2286)
+    function isValidEpochMs(val) {
+      return val is int && val >= 0 && val <= 9999999999999;
+    }
+
+    // Validate a single bucket in guessDistribution
+    function isValidGuessCount(v) {
+      return v is int && v >= 0 && v <= 100000;
+    }
+
+    // Validate fixed-length 6-element guessDistribution list (attempts 1..6)
+    function isValidGuessDistribution(dist) {
+      return dist is list &&
+             dist.size() == 6 &&
+             isValidGuessCount(dist[0]) &&
+             isValidGuessCount(dist[1]) &&
+             isValidGuessCount(dist[2]) &&
+             isValidGuessCount(dist[3]) &&
+             isValidGuessCount(dist[4]) &&
+             isValidGuessCount(dist[5]);
+    }
+
+    // Validate solvedPuzzleIds list cap and boundary element shape
+    // Note: Firestore Rules v2 does not support loops over arbitrary-length lists.
+    function isValidSolvedPuzzleIds(ids) {
+      return ids is list &&
+             ids.size() <= 500 &&
+             (ids.size() == 0 ||
+               (isValidPuzzleId(ids[0]) && isValidPuzzleId(ids[ids.size() - 1])));
+    }
+
+    // Validate a single language draft entry (if present, bounded string <= 20 KB)
+    function isValidDraftEntry(drafts, lang) {
+      return !(lang in drafts) ||
+             (drafts[lang] is string && drafts[lang].size() <= 20000);
+    }
+
+    // Validate drafts map (subset of supported languages, bounded code strings)
+    function isValidDrafts(drafts) {
+      return drafts is map &&
+             drafts.size() <= 3 &&
+             drafts.keys().hasOnly(['javascript', 'typescript', 'python']) &&
+             isValidDraftEntry(drafts, 'javascript') &&
+             isValidDraftEntry(drafts, 'typescript') &&
+             isValidDraftEntry(drafts, 'python');
+    }
+
+    // Validate per-attempt test results list cap and boundary map shape
+    function isValidAttemptResults(results) {
+      return results is list &&
+             results.size() <= 10 &&
+             (results.size() == 0 ||
+               (results[0] is map && results[results.size() - 1] is map));
+    }
+
+    // Validate a single AttemptRecord map
+    function isValidAttemptRecord(att) {
+      return att is map &&
+             att.keys().hasOnly([
+               'attemptNumber', 'language', 'results', 'timestamp', 'compileError', 'totalMs'
+             ]) &&
+             att.keys().hasAll([
+               'attemptNumber', 'language', 'results', 'timestamp', 'totalMs'
+             ]) &&
+             att.attemptNumber is int && att.attemptNumber >= 1 && att.attemptNumber <= 6 &&
+             isValidLanguage(att.language) &&
+             isValidAttemptResults(att.results) &&
+             isValidEpochMs(att.timestamp) &&
+             att.totalMs is number && att.totalMs >= 0 && att.totalMs <= 600000 &&
+             (!('compileError' in att) || att.compileError == null ||
+               (att.compileError is string && att.compileError.size() <= 4000));
+    }
+
+    // Validate attempts list (max 6 attempts; every present entry validated without loops)
+    function isValidAttempts(attempts) {
+      return attempts is list &&
+             attempts.size() <= 6 &&
+             (attempts.size() < 1 || isValidAttemptRecord(attempts[0])) &&
+             (attempts.size() < 2 || isValidAttemptRecord(attempts[1])) &&
+             (attempts.size() < 3 || isValidAttemptRecord(attempts[2])) &&
+             (attempts.size() < 4 || isValidAttemptRecord(attempts[3])) &&
+             (attempts.size() < 5 || isValidAttemptRecord(attempts[4])) &&
+             (attempts.size() < 6 || isValidAttemptRecord(attempts[5]));
+    }
+
+    // Validate optional XpBreakdown map structure and numeric ranges
+    function isValidXpBreakdown(xp) {
+      return xp is map &&
+             xp.keys().hasOnly([
+               'base', 'efficiency', 'speed', 'noHint', 'streakMultiplier', 'total'
+             ]) &&
+             xp.keys().hasAll([
+               'base', 'efficiency', 'speed', 'noHint', 'streakMultiplier', 'total'
+             ]) &&
+             xp.base is int && xp.base >= 0 && xp.base <= 1000 &&
+             xp.efficiency is int && xp.efficiency >= 0 && xp.efficiency <= 1000 &&
+             xp.speed is int && xp.speed >= 0 && xp.speed <= 1000 &&
+             xp.noHint is int && xp.noHint >= 0 && xp.noHint <= 1000 &&
+             xp.streakMultiplier is number && xp.streakMultiplier >= 0 && xp.streakMultiplier <= 10 &&
+             xp.total is int && xp.total >= 0 && xp.total <= 10000;
+    }
+
+    // ===============================================================
+    // Domain Validators (called on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserStats(data) {
+      let allowedKeys = [
+        'xp',
+        'totalSolved',
+        'totalPlayed',
+        'dailyStreak',
+        'maxStreak',
+        'lastDailySolvedKey',
+        'guessDistribution',
+        'languagesSolved',
+        'solvedPuzzleIds',
+        'badges',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(allowedKeys) &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.totalSolved is int && data.totalSolved >= 0 && data.totalSolved <= 100000 &&
+             data.totalPlayed is int && data.totalPlayed >= 0 && data.totalPlayed <= 100000 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 10000 &&
+             data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= 10000 &&
+             (data.lastDailySolvedKey == null || isValidDateKey(data.lastDailySolvedKey)) &&
+             isValidGuessDistribution(data.guessDistribution) &&
+             data.languagesSolved is list &&
+             data.languagesSolved.size() <= 3 &&
+             data.languagesSolved.hasOnly(['javascript', 'typescript', 'python']) &&
+             isValidSolvedPuzzleIds(data.solvedPuzzleIds) &&
+             data.badges is list &&
+             data.badges.size() <= 10 &&
+             data.badges.hasOnly([
+               'one_shot',
+               'speed_demon',
+               'polyglot',
+               'streak_3',
+               'purist',
+               'clutch_save',
+               'decathlon'
+             ]) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidProgress(data) {
+      let allowedKeys = [
+        'puzzleId',
+        'mode',
+        'dailyKey',
+        'status',
+        'attempts',
+        'drafts',
+        'language',
+        'hintsUnlocked',
+        'elapsedSeconds',
+        'startedAt',
+        'completedAt',
+        'xpEarned',
+        'xpBreakdown',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'puzzleId',
+        'mode',
+        'status',
+        'attempts',
+        'drafts',
+        'language',
+        'hintsUnlocked',
+        'elapsedSeconds',
+        'startedAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedKeys) &&
+             hasRequiredFields(requiredKeys) &&
+             isValidPuzzleId(data.puzzleId) &&
+             data.mode is string && data.mode in ['daily', 'practice'] &&
+             (!('dailyKey' in data) || data.dailyKey == null || isValidDateKey(data.dailyKey)) &&
+             data.status is string && data.status in ['playing', 'won', 'lost'] &&
+             isValidAttempts(data.attempts) &&
+             isValidDrafts(data.drafts) &&
+             isValidLanguage(data.language) &&
+             data.hintsUnlocked is int && data.hintsUnlocked >= 0 && data.hintsUnlocked <= 2 &&
+             data.elapsedSeconds is int && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 86400 &&
+             isValidEpochMs(data.startedAt) &&
+             (!('completedAt' in data) || data.completedAt == null || isValidEpochMs(data.completedAt)) &&
+             (!('xpEarned' in data) || data.xpEarned == null ||
+               (data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 10000)) &&
+             (!('xpBreakdown' in data) || data.xpBreakdown == null ||
+               isValidXpBreakdown(data.xpBreakdown)) &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Strictly owner-only single-document get; deny collection-wide list across users.
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserStats(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserStats(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      // Per-puzzle progress subcollection (e.g. daily_2026-12-17, practice_two-sum).
+      // Parent existence is intentionally not required so first-time sign-in queries
+      // and pre-completion draft syncs succeed without extra Spark-plan reads.
+      match /progress/{progressId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidProgressId(progressId) &&
+                         isValidProgress(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         isValidProgressId(progressId) &&
+                         isValidProgress(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['mode']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny catch-all for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -349,6 +349,125 @@
     font-size: 0.76rem;
   }
 
+  .auth-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 34px;
+    padding-inline: 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+
+    &:hover:not(:disabled) {
+      border-color: var(--border-strong);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  .avatar-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 34px;
+    block-size: 34px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-subtle);
+    cursor: pointer;
+    transition: border-color 140ms ease;
+
+    &:hover {
+      border-color: var(--border-strong);
+    }
+  }
+
+  .avatar-btn__img {
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: 999px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .avatar-btn__fallback {
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .avatar-btn__sync-dot {
+    position: absolute;
+    inset-block-end: 1px;
+    inset-inline-end: 1px;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+    background-color: var(--accent-green);
+    border: 1.5px solid var(--surface-card);
+  }
+
+  .account-popover[popover] {
+    position: fixed;
+    inset: 60px 20px auto auto;
+    margin: 0;
+    padding: 14px;
+    inline-size: min(250px, calc(100vw - 32px));
+    border-radius: var(--radius-md);
+    corner-shape: squircle;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.24);
+  }
+
+  .account-popover[popover]:where(:popover-open, .\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .account-popover__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    & strong {
+      font-size: 0.88rem;
+      line-height: 1.25;
+    }
+
+    & span {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+  }
+
+  .account-popover__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--accent-green);
+  }
+
+  .account-popover__signout {
+    inline-size: 100%;
+  }
+
   /* Icon & Action buttons */
   .icon-btn {
     display: inline-grid;
