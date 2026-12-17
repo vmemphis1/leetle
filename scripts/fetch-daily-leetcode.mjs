@@ -5,8 +5,18 @@
  * uses unsupported types (TreeNode/ListNode/class design) or fails verification,
  * strictly verifies all 5 test cases across JS / TS / Python 3, and updates public/daily-puzzles.json.
  *
+ * Verification has two independent layers:
+ *   1. The generated reference solutions (JS / TS / Python) must reproduce every expected value.
+ *   2. A separate model call writes a brute-force Python solver from the original LeetCode statement
+ *      and the test inputs only (it never sees the expected values or the reference solutions).
+ *      Its outputs must match every expected value too. This catches tests that only agree with a
+ *      bug shared by all three generated reference solutions.
+ *
  * Usage:
  *   GEMINI_API_KEY=... node scripts/fetch-daily-leetcode.mjs [--slug two-sum] [--date YYYY-MM-DD] [--force]
+ *
+ * Optional: GEMINI_MODEL picks the puzzle model, GEMINI_VERIFIER_MODEL picks the model that writes
+ * the independent brute-force solver (defaults to GEMINI_MODEL).
  */
 
 import { execFileSync } from 'node:child_process';
@@ -23,6 +33,8 @@ const MAX_STORED_DAYS = 60;
 
 const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const GEMINI_VERIFIER_MODEL = process.env.GEMINI_VERIFIER_MODEL || GEMINI_MODEL;
+const INDEPENDENT_SOLVER_TIMEOUT_MS = 20_000;
 
 const SUPPORTED_SCALAR_TYPES = new Set([
   'integer',
@@ -363,23 +375,56 @@ STRICT REQUIREMENTS:
 4. Every test's \`input\` MUST be an array of positional arguments matching the function parameters (even if there is only 1 parameter, wrap it in a 1-element array, e.g. \`[[1, 2, 3]]\`).
 5. Keep t5 Stress Test reasonably sized (<= 250 elements) so JSON stays compact and browser execution finishes in <50ms.
 6. Every \`referenceSolution\` must run cleanly with zero external imports beyond standard JS/Python builtins (Python harness pre-imports collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any).
-7. Double-check all 5 \`expected\` values mathematically so all 3 reference solutions agree 100%.${retrySection}`;
+7. Double-check all 5 \`expected\` values mathematically so all 3 reference solutions agree 100%.
+8. Derive every \`expected\` value from the problem statement itself, not from your reference solution: each one is also checked against a separately written brute-force solver, and any disagreement rejects the puzzle.${retrySection}`;
 }
 
-async function generateWithGemini(prompt) {
+/**
+ * Prompt for the independent cross-check. It deliberately carries only the original LeetCode
+ * statement, the signature and the test inputs: never the expected values, the generated
+ * reference solutions, or the generated description, so a mistake in those cannot leak in.
+ */
+export function buildIndependentSolverPrompt(question, meta, tests, previousError = null) {
+  const pyFnName = toSnakeCase(meta.name);
+  const inputs = tests.map((tc) => `- ${tc.id}: ${JSON.stringify(tc.input)}`).join('\n');
+  const retrySection = previousError
+    ? `\n\nYOUR PREVIOUS SOLVER COULD NOT BE USED:\n${previousError}\nReturn a corrected solver.`
+    : '';
+
+  return `Write a brute-force reference solver for a LeetCode problem. Its outputs will be used to audit test cases that someone else wrote, so being correct matters far more than being fast.
+
+PROBLEM:
+- LeetCode #${question.questionFrontendId}: ${question.title}
+- Parameters, in order: ${JSON.stringify(meta.params)}
+- Return type: ${JSON.stringify(meta.return)}
+- Statement:
+${stripHtml(question.content).slice(0, 3200)}
+
+THE FUNCTION WILL BE CALLED WITH THESE POSITIONAL ARGUMENTS:
+${inputs}
+
+REQUIREMENTS:
+1. Return ONLY a JSON object of the form { "python": "<complete standalone def ${pyFnName}(...)>" }.
+2. Python 3, one standalone function named exactly ${pyFnName}. No class, no self, no imports. These names are already available: collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any.
+3. Follow the statement literally: enumerate every candidate (every subarray, subset, choice, replacement or ordering the rules allow) and check each one directly against the rules. Avoid clever shortcuts such as greedy choices, two pointers or tricky dynamic programming, unless plain enumeration could not finish within 2 seconds on the arguments above. In that case use the simplest method that can.
+4. Respect every rule in the statement exactly, including limits on values (integers versus real numbers, distinct versus repeated, inclusive versus exclusive bounds).
+5. Return a plain JSON-serialisable value of the stated return type. Never hardcode answers for the arguments above: the function must work for any valid input.${retrySection}`;
+}
+
+async function generateWithGemini(prompt, { model = GEMINI_MODEL, temperature = 0.2 } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('Missing GEMINI_API_KEY environment variable.');
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.2,
+        temperature,
         responseMimeType: 'application/json',
       },
     }),
@@ -535,7 +580,7 @@ function runJsInVm(code, functionName, tests) {
   });
 }
 
-function runPython(code, functionName, tests) {
+function runPython(code, functionName, tests, { timeoutMs = 5000 } = {}) {
   const driver = `
 import json, collections, heapq, bisect, itertools, functools, math, re
 from typing import List, Dict, Set, Tuple, Optional, Any
@@ -574,11 +619,15 @@ for tc in tests:
     out.append({"testId": tc["id"], "output": _norm(res)})
 print(json.dumps(out))
 `;
-  const stdout = execFileSync('python3', ['-c', driver], { encoding: 'utf8', timeout: 5000 });
+  const stdout = execFileSync('python3', ['-c', driver], {
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   return JSON.parse(stdout);
 }
 
-function validateAndVerifyPuzzle(puzzle) {
+export function validateAndVerifyPuzzle(puzzle) {
   const errors = [];
   if (!puzzle || typeof puzzle !== 'object') return ['Puzzle is not an object'];
   if (!['Easy', 'Medium', 'Hard'].includes(puzzle.difficulty)) {
@@ -648,19 +697,100 @@ function validateAndVerifyPuzzle(puzzle) {
   return errors;
 }
 
-async function synthesizeAndVerify(question, meta, maxAttempts = 2) {
+function describeRunFailure(err) {
+  if (err?.code === 'ETIMEDOUT' || err?.signal === 'SIGTERM') {
+    return `timed out after ${INDEPENDENT_SOLVER_TIMEOUT_MS / 1000}s`;
+  }
+  const stderr = typeof err?.stderr === 'string' ? err.stderr.trim() : '';
+  return (stderr || String(err?.message ?? err)).slice(-600);
+}
+
+/**
+ * Second, independent layer of verification. A separate model call writes a brute-force solver
+ * without seeing the expected values or the reference solutions; the puzzle is rejected unless
+ * that solver reproduces every expected value. A solver that crashes, times out or returns
+ * nothing is regenerated, up to maxSolverAttempts, before the puzzle is rejected as unverifiable.
+ */
+export async function crossCheckWithIndependentSolver(
+  puzzle,
+  question,
+  meta,
+  generateSolver,
+  { maxSolverAttempts = 2 } = {},
+) {
+  const tests = puzzle.tests.map((tc) => ({ id: tc.id, input: tc.input }));
+  const floatTol = puzzle.compareMode === 'float' ? 1e-5 : 0;
+  let runFailure = null;
+
+  for (let attempt = 1; attempt <= maxSolverAttempts; attempt++) {
+    let outputs;
+    try {
+      const response = await generateSolver(buildIndependentSolverPrompt(question, meta, tests, runFailure));
+      const code = response?.python;
+      if (typeof code !== 'string' || !code.trim()) {
+        throw new Error('Response did not contain a "python" solver.');
+      }
+      outputs = runPython(code, puzzle.pythonFunctionName, tests, {
+        timeoutMs: INDEPENDENT_SOLVER_TIMEOUT_MS,
+      });
+      const missing = tests.filter((_, i) => outputs[i]?.output == null).map((tc) => tc.id);
+      if (missing.length > 0) {
+        throw new Error(`Solver returned no value for ${missing.join(', ')}.`);
+      }
+    } catch (err) {
+      runFailure = describeRunFailure(err);
+      console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} could not be used: ${runFailure}`);
+      continue;
+    }
+
+    const errors = [];
+    puzzle.tests.forEach((tc, i) => {
+      const actual = outputs[i].output;
+      const ok = deepEqual(
+        normalize(actual, puzzle.compareMode),
+        normalize(tc.expected, puzzle.compareMode),
+        floatTol,
+      );
+      if (!ok) {
+        errors.push(
+          `Independent check failed ${tc.id} (${tc.label}): a brute-force solver written without seeing your tests or solutions returned ${JSON.stringify(actual)} for ${tc.inputDisplay ?? JSON.stringify(tc.input)}, but the test expects ${JSON.stringify(tc.expected)}. Re-derive this answer from the problem statement and fix the test, and the reference solutions too if they share the mistake.`,
+        );
+      }
+    });
+    return { ok: errors.length === 0, errors };
+  }
+
+  return {
+    ok: false,
+    errors: [`Independent brute-force check could not run, so the tests are unverified: ${runFailure}`],
+  };
+}
+
+export async function synthesizeAndVerify(question, meta, maxAttempts = 2, deps = {}) {
+  const generatePuzzle = deps.generatePuzzle ?? ((prompt) => generateWithGemini(prompt));
+  const generateSolver =
+    deps.generateSolver ??
+    ((prompt) => generateWithGemini(prompt, { model: GEMINI_VERIFIER_MODEL, temperature: 0 }));
+
   let lastErrors = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     console.log(
       `Generating 5-test Leetle puzzle for #${question.questionFrontendId} ${question.title} with ${GEMINI_MODEL} (attempt ${attempt}/${maxAttempts})...`,
     );
     const prompt = buildGeminiPrompt(question, meta, lastErrors);
-    const rawPuzzle = await generateWithGemini(prompt);
+    const rawPuzzle = await generatePuzzle(prompt);
     const puzzle = normalizePuzzleShape(rawPuzzle, question, meta);
     const errors = validateAndVerifyPuzzle(puzzle);
 
     if (errors.length === 0) {
-      return { ok: true, puzzle };
+      console.log(
+        `Reference solutions pass 5/5. Cross-checking expected values with an independent brute-force solver (${GEMINI_VERIFIER_MODEL})...`,
+      );
+      const crossCheck = await crossCheckWithIndependentSolver(puzzle, question, meta, generateSolver);
+      if (crossCheck.ok) {
+        return { ok: true, puzzle };
+      }
+      errors.push(...crossCheck.errors);
     }
 
     lastErrors = errors.join('\n');
@@ -741,10 +871,10 @@ async function main() {
       feed.byDate[targetDate] = result.puzzle;
       writeFeed(feed);
       console.log(
-        `Verified 5/5 tests in JS, TS, and Python! Saved ${result.puzzle.title} for ${targetDate}.`,
+        `Verified 5/5 tests in JS, TS, Python and an independent brute-force check! Saved ${result.puzzle.title} for ${targetDate}.`,
       );
       writeStepSummary(
-        `### Leetle Daily Sync (${targetDate})\n- Source: Official LeetCode Daily **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅`,
+        `### Leetle Daily Sync (${targetDate})\n- Source: Official LeetCode Daily **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅ | Independent brute force 5/5 ✅`,
       );
       return;
     }
@@ -779,10 +909,10 @@ async function main() {
         feed.byDate[targetDate] = result.puzzle;
         writeFeed(feed);
         console.log(
-          `Verified fallback #${result.puzzle.number} ${result.puzzle.title} (5/5 in JS, TS, Python) for ${targetDate}!`,
+          `Verified fallback #${result.puzzle.number} ${result.puzzle.title} (5/5 in JS, TS, Python and the independent brute-force check) for ${targetDate}!`,
         );
         writeStepSummary(
-          `### Leetle Daily Sync (${targetDate})\n- ${notes.join('\n- ')}\n- Auto-selected live LeetCode fallback: **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅`,
+          `### Leetle Daily Sync (${targetDate})\n- ${notes.join('\n- ')}\n- Auto-selected live LeetCode fallback: **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅ | Independent brute force 5/5 ✅`,
         );
         return;
       }
@@ -796,7 +926,10 @@ async function main() {
   throw new Error(`Could not produce a verified LeetCode puzzle for ${targetDate}: ${notes.join(' | ')}`);
 }
 
-main().catch((err) => {
-  console.error('Daily LeetCode sync failed:', err);
-  process.exitCode = 1;
-});
+// Only sync when run as a script, so tests can import the verification helpers.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error('Daily LeetCode sync failed:', err);
+    process.exitCode = 1;
+  });
+}
