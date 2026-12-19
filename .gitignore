@@ -9,3 +9,4 @@ firebase-debug.log
 .env.*
 *firebase-adminsdk*.json
 *service-account*.json
+/public/compilers/

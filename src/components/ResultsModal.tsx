@@ -51,6 +51,7 @@ export function ResultsModal({
 
   const won = progress.status === 'won';
   const lang = progress.attempts.at(-1)?.language ?? progress.language;
+  const referenceLang = lang === 'java' || lang === 'cpp' || lang === 'c' ? 'python' : lang;
   const { current: rank, next: nextRank, progressPct } = getRankForXp(stats.xp);
   const shareText = buildShareText(puzzle, progress, stats, dailyNumber);
 
@@ -205,10 +206,10 @@ export function ResultsModal({
 
         <details className="disclosure">
           <summary className="disclosure__summary">
-            View Optimal Reference Solution ({LANGUAGE_LABELS[lang]})
+            View Reference Solution ({LANGUAGE_LABELS[referenceLang]})
           </summary>
           <pre className="solution-pre" tabIndex={0} role="region" aria-label="Optimal reference solution">
-            <code>{puzzle.referenceSolution[lang]}</code>
+            <code>{puzzle.referenceSolution[referenceLang]}</code>
           </pre>
         </details>
       </div>

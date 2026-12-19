@@ -12,6 +12,7 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom'],
           firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+          compiledEditors: ['@codemirror/lang-cpp', '@codemirror/lang-java'],
           codemirror: [
             '@codemirror/state',
             '@codemirror/view',

@@ -212,6 +212,9 @@ describe('Daily Schedule & Gamification', () => {
     expect(nextStats.xp).toBeGreaterThan(200);
     expect(xpBreakdown?.noHint).toBe(30);
     expect(xpBreakdown?.speed).toBe(40);
+    expect(newBadges).toContain('first_win');
+    const repeat = applyCompletedGameToStats(nextStats, puzzle, progress);
+    expect(repeat.newBadges).toEqual([]);
     expect(newBadges).toContain('one_shot');
     expect(newBadges).toContain('speed_demon');
 

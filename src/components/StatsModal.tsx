@@ -1,4 +1,5 @@
-import type { BadgeId, Language, PlayerStats } from '../types';
+import { LANGUAGES } from '../types';
+import type { BadgeId, PlayerStats } from '../types';
 import { BADGES, getRankForXp, LANGUAGE_LABELS } from '../utils/gamification';
 import { BadgeIcon, RankIcon } from './BadgeIcon';
 import { ModalDialog } from './ModalDialog';
@@ -9,7 +10,7 @@ interface StatsModalProps {
   stats: PlayerStats;
 }
 
-const ALL_LANGUAGES: Language[] = ['javascript', 'typescript', 'python'];
+
 const ALL_BADGE_IDS = Object.keys(BADGES) as BadgeId[];
 
 export function StatsModal({ open, onClose, stats }: StatsModalProps) {
@@ -76,7 +77,7 @@ export function StatsModal({ open, onClose, stats }: StatsModalProps) {
         <div>
           <h2 className="section-label">Languages Mastered</h2>
           <div className="lang-mastery-row">
-            {ALL_LANGUAGES.map((lang) => {
+            {LANGUAGES.map((lang) => {
               const done = stats.languagesSolved.includes(lang);
               return (
                 <span key={lang} className={`pill ${done ? 'pill--pass' : 'pill--muted'}`}>
@@ -96,6 +97,9 @@ export function StatsModal({ open, onClose, stats }: StatsModalProps) {
             {ALL_BADGE_IDS.map((id) => {
               const badge = BADGES[id];
               const unlocked = stats.badges.includes(id);
+              const milestone = !unlocked && badge.milestone && badge.milestone.goal > 1
+                ? badge.milestone
+                : null;
               return (
                 <div key={id} className={`badge-pill ${unlocked ? 'is-unlocked' : 'is-locked'}`}>
                   <span className="badge-pill__icon" aria-hidden="true">
@@ -103,7 +107,17 @@ export function StatsModal({ open, onClose, stats }: StatsModalProps) {
                   </span>
                   <div>
                     <strong>{badge.name}</strong>
-                    <small>{badge.description}</small>
+                    <small>
+                      {badge.description}
+                      {milestone && ` · ${milestone.value(stats)}/${milestone.goal}`}
+                    </small>
+                    {milestone && (
+                      <progress
+                        aria-label={badge.name}
+                        value={milestone.value(stats)}
+                        max={milestone.goal}
+                      />
+                    )}
                   </div>
                 </div>
               );

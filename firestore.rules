@@ -21,7 +21,7 @@ rules_version = '2';
 //   - maxStreak: int (0..10000) - best daily solve streak
 //   - lastDailySolvedKey: null | string (YYYY-MM-DD, length 10) - last daily UTC date solved
 //   - guessDistribution: list[6] of int (0..100000) - solves by attempt 1..6
-//   - languagesSolved: list (size 0..3) of 'javascript' | 'typescript' | 'python'
+//   - languagesSolved: list (size 0..6) of 'javascript' | 'typescript' | 'python' | 'c' | 'cpp' | 'java'
 //   - solvedPuzzleIds: list (size 0..500) of puzzle ID strings (1..120 chars)
 //   - badges: list (size 0..10) of valid BadgeId enum strings
 //   - updatedAt: timestamp - last sync timestamp
@@ -35,9 +35,9 @@ rules_version = '2';
 //   - dailyKey: null | string (optional, YYYY-MM-DD, length 10)
 //   - status: string (required, 'playing' | 'won' | 'lost')
 //   - attempts: list (required, size 0..6) of validated AttemptRecord maps
-//   - drafts: map (required, size 0..3, keys subset of ['javascript', 'typescript', 'python'],
+//   - drafts: map (required, size 0..6, keys subset of ['javascript', 'typescript', 'python', 'c', 'cpp', 'java'],
 //       each value string <= 20000 chars)
-//   - language: string (required, 'javascript' | 'typescript' | 'python')
+//   - language: string (required, 'javascript' | 'typescript' | 'python' | 'c' | 'cpp' | 'java')
 //   - hintsUnlocked: int (required, 0..2)
 //   - elapsedSeconds: int (required, 0..86400)
 //   - startedAt: int (required, 0..9999999999999, epoch ms)
@@ -82,7 +82,7 @@ service cloud.firestore {
 
     // Validate supported Leetle programming language enum
     function isValidLanguage(lang) {
-      return lang is string && lang in ['javascript', 'typescript', 'python'];
+      return lang is string && lang in ['javascript', 'typescript', 'python', 'c', 'cpp', 'java'];
     }
 
     // Validate UTC date key format (YYYY-MM-DD, strictly 10 chars)
@@ -142,11 +142,14 @@ service cloud.firestore {
     // Validate drafts map (subset of supported languages, bounded code strings)
     function isValidDrafts(drafts) {
       return drafts is map &&
-             drafts.size() <= 3 &&
-             drafts.keys().hasOnly(['javascript', 'typescript', 'python']) &&
+             drafts.size() <= 6 &&
+             drafts.keys().hasOnly(['javascript', 'typescript', 'python', 'c', 'cpp', 'java']) &&
              isValidDraftEntry(drafts, 'javascript') &&
              isValidDraftEntry(drafts, 'typescript') &&
-             isValidDraftEntry(drafts, 'python');
+             isValidDraftEntry(drafts, 'python') &&
+             isValidDraftEntry(drafts, 'c') &&
+             isValidDraftEntry(drafts, 'cpp') &&
+             isValidDraftEntry(drafts, 'java');
     }
 
     // Validate per-attempt test results list cap and boundary map shape
@@ -233,8 +236,8 @@ service cloud.firestore {
              (data.lastDailySolvedKey == null || isValidDateKey(data.lastDailySolvedKey)) &&
              isValidGuessDistribution(data.guessDistribution) &&
              data.languagesSolved is list &&
-             data.languagesSolved.size() <= 3 &&
-             data.languagesSolved.hasOnly(['javascript', 'typescript', 'python']) &&
+             data.languagesSolved.size() <= 6 &&
+             data.languagesSolved.hasOnly(['javascript', 'typescript', 'python', 'c', 'cpp', 'java']) &&
              isValidSolvedPuzzleIds(data.solvedPuzzleIds) &&
              data.badges is list &&
              data.badges.size() <= 10 &&

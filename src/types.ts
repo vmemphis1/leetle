@@ -1,4 +1,10 @@
-export type Language = 'javascript' | 'typescript' | 'python';
+export const LANGUAGES = ['javascript', 'typescript', 'python', 'c', 'cpp', 'java'] as const;
+export type Language = typeof LANGUAGES[number];
+export type CompiledLanguage = 'c' | 'cpp' | 'java';
+export type ReferenceLanguage = Exclude<Language, CompiledLanguage>;
+export function isLanguage(value: unknown): value is Language {
+  return LANGUAGES.some(lang => lang === value);
+}
 
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
@@ -39,8 +45,8 @@ export interface Puzzle {
   constraints: string[];
   hints: [string, string];
   compareMode: CompareMode;
-  starterCode: Record<Language, string>;
-  referenceSolution: Record<Language, string>;
+  starterCode: Record<ReferenceLanguage, string>;
+  referenceSolution: Record<ReferenceLanguage, string>;
   tests: [TestCase, TestCase, TestCase, TestCase, TestCase];
 }
 
@@ -96,13 +102,24 @@ export type BadgeId =
   | 'streak_3'
   | 'purist'
   | 'clutch_save'
-  | 'decathlon';
+  | 'decathlon'
+  | 'first_win'
+  | 'streak_7'
+  | 'streak_30'
+  | 'solve_25'
+  | 'solve_50'
+  | 'solve_100'
+  | 'ten_aces'
+  | 'five_clutches'
+  | 'all_attempts'
+  | 'grandmaster';
 
 export interface BadgeMeta {
   id: BadgeId;
   name: string;
   description: string;
   icon: string;
+  milestone?: { goal: number; value: (stats: PlayerStats) => number };
 }
 
 export interface PlayerStats {

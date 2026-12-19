@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, RotateCcw, Send } from 'lucide-react';
+import { LANGUAGES, isLanguage } from './types';
+import { starterFor } from './engine/compiled';
 import { PUZZLES } from './data/puzzles';
 import { evaluateTestResults } from './engine/evaluator';
 import { codeRunner } from './engine/runner';
@@ -45,14 +47,13 @@ import { StatsModal } from './components/StatsModal';
 import { TestInspector } from './components/TestInspector';
 import { ToastHost, type ToastItem } from './components/ToastHost';
 
-const LANGUAGES: Language[] = ['javascript', 'typescript', 'python'];
 const THEME_STORAGE_KEY = 'leetle:color-scheme';
 const LANG_PREF_KEY = 'leetle:preferred-lang';
 
 function getInitialLanguage(): Language {
   try {
     const saved = localStorage.getItem(LANG_PREF_KEY);
-    if (saved === 'javascript' || saved === 'typescript' || saved === 'python') return saved;
+    if (isLanguage(saved)) return saved;
   } catch {
     // ignore
   }
@@ -79,7 +80,7 @@ function createFreshProgress(
     dailyKey,
     status: 'playing',
     attempts: [],
-    drafts: { [language]: puzzle.starterCode[language] },
+    drafts: { [language]: starterFor(puzzle, language) },
     language,
     hintsUnlocked: 0,
     elapsedSeconds: 0,
@@ -145,7 +146,7 @@ export function App() {
       const untouched =
         prev.attempts.length === 0 &&
         Object.entries(prev.drafts).every(
-          ([lang, code]) => !code || code === fallbackPuzzle?.starterCode[lang as Language],
+          ([lang, code]) => !code || code === (fallbackPuzzle && isLanguage(lang) && starterFor(fallbackPuzzle, lang)),
         );
       if (untouched) {
         setActivePuzzleId(resolved.puzzle.id);
@@ -282,9 +283,9 @@ export function App() {
     savePlayerStats(stats);
   }, [stats]);
 
-  // Elapsed timer while playing (pauses when tab is hidden)
+  // Don't charge players for downloading a compiler or waiting for tests.
   useEffect(() => {
-    if (progress.status !== 'playing') return;
+    if (isRunning || progress.status !== 'playing') return;
     const id = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       setProgress((prev) =>
@@ -292,7 +293,7 @@ export function App() {
       );
     }, 1000);
     return () => window.clearInterval(id);
-  }, [progress.status]);
+  }, [isRunning, progress.status]);
 
   const loadPuzzleView = useCallback(
     (nextMode: 'daily' | 'practice', puzzle: Puzzle) => {
@@ -352,7 +353,7 @@ export function App() {
   };
 
   const currentCode =
-    progress.drafts[progress.language] ?? activePuzzle.starterCode[progress.language];
+    progress.drafts[progress.language] ?? starterFor(activePuzzle, progress.language);
 
   const handleCodeChange = useCallback((nextCode: string) => {
     setProgress((prev) => ({
@@ -372,7 +373,7 @@ export function App() {
       language: nextLang,
       drafts: {
         ...prev.drafts,
-        [nextLang]: prev.drafts[nextLang] ?? activePuzzle.starterCode[nextLang],
+        [nextLang]: prev.drafts[nextLang] ?? starterFor(activePuzzle, nextLang),
       },
     }));
     setLiveCompileError(null);
@@ -381,7 +382,7 @@ export function App() {
   const handleResetStarter = () => {
     setProgress((prev) => ({
       ...prev,
-      drafts: { ...prev.drafts, [prev.language]: activePuzzle.starterCode[prev.language] },
+      drafts: { ...prev.drafts, [prev.language]: starterFor(activePuzzle, prev.language) },
     }));
     setLiveCompileError(null);
     pushToast('Reset to starter template.');
@@ -476,8 +477,12 @@ export function App() {
         progress.language,
         currentCode,
         fnNameForLang,
-        activePuzzle.tests,
+        activePuzzle,
       );
+
+      // A cold compiler download can outlast a switch to another puzzle.
+      if (storageIdRef.current !== storageId || modeRef.current !== mode ||
+          progressRef.current.puzzleId !== activePuzzle.id) return;
 
       // Syntax/compile errors don't consume an attempt — they shake the active row so players fix typos fairly!
       if (response.compileError) {
@@ -485,7 +490,7 @@ export function App() {
         const rowIdx = progress.attempts.length;
         setShakeRowIdx(rowIdx);
         window.setTimeout(() => setShakeRowIdx(null), 500);
-        pushToast('Syntax error — no attempt spent! Fix and resubmit.', 'warn');
+        pushToast('Could not run code — no attempt spent.', 'warn');
         return;
       }
 
@@ -623,6 +628,7 @@ export function App() {
                   type="button"
                   className={`lang-pill ${progress.language === lang ? 'is-active' : ''}`}
                   aria-pressed={progress.language === lang}
+                  disabled={isRunning}
                   onClick={() => handleLanguageChange(lang)}
                 >
                   {LANGUAGE_LABELS[lang]}
@@ -649,7 +655,7 @@ export function App() {
                 type="button"
                 className="icon-btn icon-btn--sm"
                 onClick={handleResetStarter}
-                disabled={progress.status !== 'playing'}
+                disabled={isRunning || progress.status !== 'playing'}
                 aria-label="Reset code to starter template"
               >
                 <RotateCcw size={15} aria-hidden="true" />
@@ -662,7 +668,7 @@ export function App() {
               value={currentCode}
               language={progress.language}
               isDark={isDark}
-              readOnly={progress.status !== 'playing'}
+              readOnly={isRunning || progress.status !== 'playing'}
               onChange={handleCodeChange}
               onSubmitShortcut={handleSubmitAttempt}
             />
@@ -681,7 +687,7 @@ export function App() {
                 <Send size={15} aria-hidden="true" />
               )}
               <span>
-                {progress.status === 'won'
+                {isRunning ? 'Running tests…' : progress.status === 'won'
                   ? 'Solved!'
                   : progress.status === 'lost'
                     ? 'Out of Tries'

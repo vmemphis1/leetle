@@ -930,6 +930,7 @@
 
   .editor-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
@@ -940,6 +941,7 @@
 
   .lang-switcher {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 4px;
     padding: 3px;
     border-radius: 9px;
@@ -1618,6 +1620,18 @@
     & small {
       font-size: 0.72rem;
       color: var(--text-muted);
+    }
+
+    & > div {
+      flex: 1;
+      min-inline-size: 0;
+    }
+
+    & progress {
+      inline-size: 100%;
+      block-size: 5px;
+      margin-top: 4px;
+      accent-color: var(--accent-green);
     }
 
     &.is-unlocked {

@@ -24,6 +24,8 @@ import {
 } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
+import { cpp } from '@codemirror/lang-cpp';
+import { java } from '@codemirror/lang-java';
 import { python } from '@codemirror/lang-python';
 import { tags } from '@lezer/highlight';
 import type { Language } from '../types';
@@ -119,6 +121,8 @@ function makeTheme(isDark: boolean) {
 }
 
 function getLangExtension(language: Language) {
+  if (language === 'java') return [java(), indentUnit.of('    ')];
+  if (language === 'cpp' || language === 'c') return [cpp(), indentUnit.of('    ')];
   if (language === 'python') return [python(), indentUnit.of('    ')];
   if (language === 'typescript') return [javascript({ typescript: true }), indentUnit.of('  ')];
   return [javascript(), indentUnit.of('  ')];

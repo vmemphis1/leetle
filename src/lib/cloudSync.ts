@@ -13,16 +13,18 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
+import { LANGUAGES, isLanguage } from '../types';
 import type { BadgeId, Language, PlayerStats, PuzzleProgress } from '../types';
 import {
   createInitialStats,
+  restoreBadges,
   loadAllLocalProgress,
   savePuzzleProgress,
 } from '../utils/gamification';
 import { getFirebaseServices } from './firebase';
 
-const VALID_LANGUAGES: Language[] = ['javascript', 'typescript', 'python'];
-const VALID_BADGES: BadgeId[] = [
+// Firestore stores the original seven IDs. New milestones travel via their counters.
+const STORED_BADGES: BadgeId[] = [
   'one_shot',
   'speed_demon',
   'polyglot',
@@ -56,13 +58,13 @@ export function mergePlayerStats(
   local: PlayerStats,
   remote: Partial<PlayerStats> | null,
 ): PlayerStats {
-  if (!remote) return local;
+  if (!remote) return restoreBadges(local);
   const r = { ...createInitialStats(), ...remote };
 
   const solvedSet = new Set([...local.solvedPuzzleIds, ...r.solvedPuzzleIds]);
   const langSet = new Set<Language>(
     [...local.languagesSolved, ...r.languagesSolved].filter((l): l is Language =>
-      VALID_LANGUAGES.includes(l),
+      LANGUAGES.includes(l),
     ),
   );
   const badgeSet = new Set<BadgeId>([...local.badges, ...r.badges]);
@@ -83,7 +85,7 @@ export function mergePlayerStats(
 
   const solvedFromDist = guessDistribution.reduce((sum, n) => sum + n, 0);
 
-  return {
+  return restoreBadges({
     xp: Math.max(local.xp, r.xp),
     totalSolved: Math.max(local.totalSolved, r.totalSolved, solvedSet.size, solvedFromDist),
     totalPlayed: Math.max(local.totalPlayed, r.totalPlayed, solvedSet.size),
@@ -93,8 +95,8 @@ export function mergePlayerStats(
     guessDistribution,
     languagesSolved: Array.from(langSet),
     solvedPuzzleIds: Array.from(solvedSet).slice(0, 500),
-    badges: Array.from(badgeSet).slice(0, 10),
-  };
+    badges: Array.from(badgeSet),
+  });
 }
 
 function statusRank(status: PuzzleProgress['status']): number {
@@ -151,19 +153,19 @@ function sanitizeStatsForFirestore(stats: PlayerStats) {
     guessDistribution: [0, 1, 2, 3, 4, 5].map((i) =>
       clampedInt(stats.guessDistribution[i] ?? 0, 100_000),
     ),
-    languagesSolved: stats.languagesSolved.filter((l) => VALID_LANGUAGES.includes(l)).slice(0, 3),
+    languagesSolved: [...new Set(stats.languagesSolved.filter(isLanguage))],
     solvedPuzzleIds: stats.solvedPuzzleIds
       .filter((id) => typeof id === 'string' && id.length > 0)
       .map((id) => id.slice(0, 120))
       .slice(0, 500),
-    badges: stats.badges.filter((b) => VALID_BADGES.includes(b)).slice(0, 10),
+    badges: stats.badges.filter((b) => STORED_BADGES.includes(b)),
     updatedAt: serverTimestamp(),
   };
 }
 
 function sanitizeProgressForFirestore(progress: PuzzleProgress) {
   const safeDrafts: Partial<Record<Language, string>> = {};
-  for (const lang of VALID_LANGUAGES) {
+  for (const lang of LANGUAGES) {
     const code = progress.drafts?.[lang];
     if (typeof code === 'string') {
       safeDrafts[lang] = code.slice(0, MAX_DRAFT_CHARS);
@@ -180,7 +182,7 @@ function sanitizeProgressForFirestore(progress: PuzzleProgress) {
     status: progress.status,
     attempts: progress.attempts.slice(0, 6).map((att, idx) => ({
       attemptNumber: Math.max(1, Math.min(6, Math.floor(att.attemptNumber || idx + 1))),
-      language: VALID_LANGUAGES.includes(att.language) ? att.language : 'javascript',
+      language: LANGUAGES.includes(att.language) ? att.language : 'javascript',
       timestamp: Math.max(0, Math.min(MAX_EPOCH_MS, Math.floor(att.timestamp || Date.now()))),
       totalMs: Math.max(0, Math.min(600_000, Math.round((att.totalMs || 0) * 10) / 10)),
       results: att.results.slice(0, 5).map((r) => ({
@@ -194,7 +196,7 @@ function sanitizeProgressForFirestore(progress: PuzzleProgress) {
       })),
     })),
     drafts: safeDrafts,
-    language: VALID_LANGUAGES.includes(progress.language) ? progress.language : 'javascript',
+    language: LANGUAGES.includes(progress.language) ? progress.language : 'javascript',
     hintsUnlocked: Math.max(0, Math.min(2, Math.floor(progress.hintsUnlocked))),
     elapsedSeconds: Math.max(0, Math.min(86_400, Math.floor(progress.elapsedSeconds))),
     startedAt: Math.max(0, Math.min(MAX_EPOCH_MS, Math.floor(progress.startedAt || Date.now()))),
@@ -302,10 +304,7 @@ export async function pullAndMergeCloudData(
           : 'playing',
       attempts: Array.isArray(raw.attempts) ? (raw.attempts as PuzzleProgress['attempts']) : [],
       drafts: (raw.drafts && typeof raw.drafts === 'object' ? raw.drafts : {}) as PuzzleProgress['drafts'],
-      language:
-        raw.language === 'javascript' || raw.language === 'typescript' || raw.language === 'python'
-          ? raw.language
-          : 'javascript',
+      language: isLanguage(raw.language) ? raw.language : 'javascript',
       hintsUnlocked: typeof raw.hintsUnlocked === 'number' ? raw.hintsUnlocked : 0,
       elapsedSeconds: typeof raw.elapsedSeconds === 'number' ? raw.elapsedSeconds : 0,
       startedAt: typeof raw.startedAt === 'number' ? raw.startedAt : Date.now(),
@@ -366,7 +365,10 @@ export async function pullAndMergeCloudData(
     mergedStats.totalSolved > (remoteStats.totalSolved ?? 0) ||
     mergedStats.dailyStreak > (remoteStats.dailyStreak ?? 0) ||
     mergedStats.solvedPuzzleIds.length > (remoteStats.solvedPuzzleIds?.length ?? 0) ||
-    mergedStats.badges.length > (remoteStats.badges?.length ?? 0);
+    mergedStats.languagesSolved.length > (remoteStats.languagesSolved?.length ?? 0) ||
+    mergedStats.maxStreak > (remoteStats.maxStreak ?? 0) ||
+    mergedStats.guessDistribution.some((count, i) => count > (remoteStats.guessDistribution?.[i] ?? 0)) ||
+    mergedStats.badges.some(id => STORED_BADGES.includes(id) && !remoteStats.badges?.includes(id));
 
   if (remoteNeedsStats) {
     pendingUploads.push(pushStatsToCloud(uid, mergedStats));

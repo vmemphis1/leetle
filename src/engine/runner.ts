@@ -1,4 +1,5 @@
-import type { Language, PythonRuntimeStatus, RunnerResponse, TestCase } from '../types';
+import { runCompiled } from './compiled';
+import type { Language, Puzzle, PythonRuntimeStatus, RunnerResponse } from '../types';
 
 export async function transpileTypeScript(code: string): Promise<string> {
   const { transform } = await import('sucrase');
@@ -79,9 +80,12 @@ class CodeRunner {
     language: Language,
     code: string,
     functionName: string,
-    tests: TestCase[],
+    puzzle: Puzzle,
   ): Promise<RunnerResponse> {
-    const minimalTests = tests.map((t) => ({ id: t.id, input: t.input }));
+    if (language === 'java' || language === 'c' || language === 'cpp') {
+      return runCompiled(puzzle, language, code);
+    }
+    const minimalTests = puzzle.tests.map((t) => ({ id: t.id, input: t.input }));
 
     if (language === 'typescript') {
       let transpiled: string;

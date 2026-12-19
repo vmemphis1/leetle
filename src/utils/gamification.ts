@@ -29,6 +29,13 @@ export const RANK_TIERS: RankTier[] = [
 ];
 
 export const BADGES: Record<BadgeId, BadgeMeta> = {
+  first_win: {
+    id: 'first_win',
+    name: 'Hello, World!',
+    description: 'Solve your first puzzle',
+    icon: '👋',
+    milestone: { goal: 1, value: stats => stats.totalSolved },
+  },
   one_shot: {
     id: 'one_shot',
     name: 'One-Shot Ace',
@@ -44,7 +51,7 @@ export const BADGES: Record<BadgeId, BadgeMeta> = {
   polyglot: {
     id: 'polyglot',
     name: 'Polyglot',
-    description: 'Solve puzzles in JS, TS, and Python',
+    description: 'Solve puzzles in any 3 languages',
     icon: '🌍',
   },
   streak_3: {
@@ -71,12 +78,90 @@ export const BADGES: Record<BadgeId, BadgeMeta> = {
     description: 'Solve 10 different Leetle puzzles',
     icon: '🏆',
   },
+  streak_7: {
+    id: 'streak_7',
+    name: 'Full Week',
+    description: 'Solve 7 dailies in a row',
+    icon: '📅',
+    milestone: { goal: 7, value: stats => stats.maxStreak },
+  },
+  streak_30: {
+    id: 'streak_30',
+    name: 'Unstoppable',
+    description: 'Solve 30 dailies in a row',
+    icon: '☄️',
+    milestone: { goal: 30, value: stats => stats.maxStreak },
+  },
+  solve_25: {
+    id: 'solve_25',
+    name: 'Quarter Century',
+    description: 'Solve 25 different puzzles',
+    icon: '🥉',
+    milestone: { goal: 25, value: stats => stats.solvedPuzzleIds.length },
+  },
+  solve_50: {
+    id: 'solve_50',
+    name: 'Half Century',
+    description: 'Solve 50 different puzzles',
+    icon: '🥈',
+    milestone: { goal: 50, value: stats => stats.solvedPuzzleIds.length },
+  },
+  solve_100: {
+    id: 'solve_100',
+    name: 'Centurion',
+    description: 'Solve 100 different puzzles',
+    icon: '💯',
+    milestone: { goal: 100, value: stats => stats.solvedPuzzleIds.length },
+  },
+  ten_aces: {
+    id: 'ten_aces',
+    name: 'Sharpshooter',
+    description: 'Win on your first try 10 times',
+    icon: '🏹',
+    milestone: { goal: 10, value: stats => stats.guessDistribution[0] },
+  },
+  five_clutches: {
+    id: 'five_clutches',
+    name: 'Cool Under Pressure',
+    description: 'Win on your last try 5 times',
+    icon: '🧊',
+    milestone: { goal: 5, value: stats => stats.guessDistribution[5] },
+  },
+  all_attempts: {
+    id: 'all_attempts',
+    name: 'Full House',
+    description: 'Win at least once on each of tries 1–6',
+    icon: '🎲',
+    milestone: { goal: 6, value: stats => stats.guessDistribution.filter(count => count > 0).length },
+  },
+  grandmaster: {
+    id: 'grandmaster',
+    name: 'Hall of Fame',
+    description: 'Reach Algo Grandmaster at 6,000 XP',
+    icon: '👑',
+    milestone: { goal: 6000, value: stats => stats.xp },
+  },
 };
+
+// These achievements can be reconstructed from saved counters, including on older accounts.
+function earnedMilestones(stats: PlayerStats): BadgeId[] {
+  return Object.values(BADGES)
+    .filter(({ milestone }) => milestone && milestone.value(stats) >= milestone.goal)
+    .map(({ id }) => id);
+}
+
+export function restoreBadges(stats: PlayerStats): PlayerStats {
+  const saved = stats.badges.filter(id => Object.hasOwn(BADGES, id));
+  return { ...stats, badges: [...new Set([...saved, ...earnedMilestones(stats)])] };
+}
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   javascript: 'JavaScript',
   typescript: 'TypeScript',
   python: 'Python',
+  c: 'C',
+  cpp: 'C++',
+  java: 'Java',
 };
 
 const BASE_XP_BY_DIFFICULTY: Record<Difficulty, number> = {
@@ -205,14 +290,10 @@ export function applyCompletedGameToStats(
   next.xp += xpBreakdown.total;
 
   // Evaluate newly earned badges
-  const candidateBadges: BadgeId[] = [];
+  const candidateBadges = earnedMilestones(next);
   if (attemptsUsed === 1) candidateBadges.push('one_shot');
   if (progress.elapsedSeconds <= 60) candidateBadges.push('speed_demon');
-  if (
-    next.languagesSolved.includes('javascript') &&
-    next.languagesSolved.includes('typescript') &&
-    next.languagesSolved.includes('python')
-  ) {
+  if (next.languagesSolved.length >= 3) {
     candidateBadges.push('polyglot');
   }
   if (next.dailyStreak >= 3) candidateBadges.push('streak_3');
@@ -268,14 +349,14 @@ export function loadPlayerStats(): PlayerStats {
     const raw = localStorage.getItem(STATS_KEY);
     if (!raw) return createInitialStats();
     const parsed = JSON.parse(raw) as Partial<PlayerStats>;
-    return {
+    return restoreBadges({
       ...createInitialStats(),
       ...parsed,
       guessDistribution:
         Array.isArray(parsed.guessDistribution) && parsed.guessDistribution.length === 6
           ? (parsed.guessDistribution as PlayerStats['guessDistribution'])
           : [0, 0, 0, 0, 0, 0],
-    };
+    });
   } catch {
     return createInitialStats();
   }
