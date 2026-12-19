@@ -1,0 +1,129 @@
+{
+  "id": "longest-increasing-subsequence",
+  "slug": "longest-increasing-subsequence",
+  "number": 300,
+  "title": "Longest Increasing Subsequence",
+  "difficulty": "Medium",
+  "topic": "Dynamic Programming",
+  "parAttempts": 3,
+  "parSeconds": 300,
+  "functionName": "lengthOfLIS",
+  "pythonFunctionName": "length_of_l_i_s",
+  "description": "Return the length of the longest strictly increasing subsequence. You may delete elements while keeping the rest in their original order.",
+  "examples": [
+    {
+      "input": "nums = [10,9,2,5,3,7,101,18]",
+      "output": "4"
+    },
+    {
+      "input": "nums = [7,7,7]",
+      "output": "1"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 2500, -10000 <= nums[i] <= 10000"
+  ],
+  "hints": [
+    "Consider sequences ending at each index.",
+    "Extend only from earlier, strictly smaller values."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function lengthOfLIS(nums) {\n  // Your code here\n}",
+    "typescript": "function lengthOfLIS(nums: number[]): number {\n  // Your code here\n}",
+    "python": "def length_of_l_i_s(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function lengthOfLIS(nums) {\n  const dp=nums.map(()=>1);\n  for(let i=0;i<nums.length;i++) for(let j=0;j<i;j++) {\n    if(nums[j]<nums[i]) dp[i]=Math.max(dp[i],dp[j]+1);\n  }\n  return Math.max(...dp);\n}",
+    "typescript": "function lengthOfLIS(nums: number[]): number {\n  const dp=nums.map(()=>1);\n  for(let i=0;i<nums.length;i++) for(let j=0;j<i;j++) {\n    if(nums[j]<nums[i]) dp[i]=Math.max(dp[i],dp[j]+1);\n  }\n  return Math.max(...dp);\n}",
+    "python": "def length_of_l_i_s(nums):\n    dp = [1]*len(nums)\n    for i,x in enumerate(nums):\n        for j in range(i):\n            if nums[j]<x: dp[i]=max(dp[i],dp[j]+1)\n    return max(dp)\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          9
+        ]
+      ],
+      "inputDisplay": "nums = [9]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Count the first element."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          5,
+          4,
+          3,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [5,4,3,2]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Keep the original order."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          1,
+          2,
+          2,
+          3
+        ]
+      ],
+      "inputDisplay": "nums = [1,2,2,3]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Equal is not increasing."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          -3,
+          4,
+          -2,
+          0,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [-3,4,-2,0,2]",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": true,
+      "clue": "Skip a large early value."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          3,
+          1,
+          4,
+          2,
+          5,
+          0,
+          6
+        ]
+      ],
+      "inputDisplay": "nums = [3,1,4,2,5,0,6]",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": true,
+      "clue": "The sequence can have gaps."
+    }
+  ]
+}

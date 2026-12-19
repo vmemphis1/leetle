@@ -1,0 +1,124 @@
+{
+  "id": "contains-duplicate",
+  "slug": "contains-duplicate",
+  "number": 217,
+  "title": "Contains Duplicate",
+  "difficulty": "Easy",
+  "topic": "Hash Set",
+  "parAttempts": 3,
+  "parSeconds": 180,
+  "functionName": "containsDuplicate",
+  "pythonFunctionName": "contains_duplicate",
+  "description": "Return true if any integer occurs at least twice in nums. Otherwise return false.",
+  "examples": [
+    {
+      "input": "nums = [1,2,1]",
+      "output": "true"
+    },
+    {
+      "input": "nums = [3,4]",
+      "output": "false"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 100000, -10^9 <= nums[i] <= 10^9"
+  ],
+  "hints": [
+    "Track values you have seen.",
+    "Compare the number of distinct values with the array length."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function containsDuplicate(nums) {\n  // Your code here\n}",
+    "typescript": "function containsDuplicate(nums: number[]): boolean {\n  // Your code here\n}",
+    "python": "def contains_duplicate(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function containsDuplicate(nums) {\n  return new Set(nums).size < nums.length;\n}",
+    "typescript": "function containsDuplicate(nums: number[]): boolean {\n  return new Set(nums).size < nums.length;\n}",
+    "python": "def contains_duplicate(nums):\n    return len(set(nums)) < len(nums)\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          8
+        ]
+      ],
+      "inputDisplay": "nums = [8]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": false,
+      "clue": "One value cannot repeat."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          2,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [2,2]",
+      "expected": true,
+      "expectedDisplay": "true",
+      "hidden": false,
+      "clue": "Adjacent values count."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          -1,
+          0,
+          1
+        ]
+      ],
+      "inputDisplay": "nums = [-1,0,1]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": true,
+      "clue": "Signs matter."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          5,
+          4,
+          3,
+          2,
+          5
+        ]
+      ],
+      "inputDisplay": "nums = [5,4,3,2,5]",
+      "expected": true,
+      "expectedDisplay": "true",
+      "hidden": true,
+      "clue": "Check distant positions."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          -9,
+          -2,
+          -9,
+          0,
+          0
+        ]
+      ],
+      "inputDisplay": "nums = [-9,-2,-9,0,0]",
+      "expected": true,
+      "expectedDisplay": "true",
+      "hidden": true,
+      "clue": "Any repeated value is enough."
+    }
+  ]
+}

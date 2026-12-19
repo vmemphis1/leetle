@@ -42,7 +42,9 @@
   - Instant guest play via `localStorage`, or optional one-click **Google Sign-In** backed by **Cloud Firestore Standard Edition** with strict owner-only security rules (`firestore.rules`) and conflict-free merging of guest & cloud progress.
 - **Automated Daily LeetCode Pipeline:**
   - Triggered once daily at `00:05 UTC` via GitHub Actions (`workflow_dispatch`).
-  - Fetches LeetCode's live daily challenge (automatically falling back to a fresh compatible live LeetCode problem if the daily uses custom classes like `TreeNode`/`ListNode`), synthesizes 5 hidden tests + 2 distinct examples + JS/TS/Python solutions, **verifies 5/5 passes in all 3 languages before accepting**, then **cross-checks every expected value against an independent brute-force solver** that is written from the original statement without seeing the tests' answers or the generated solutions. Any disagreement rejects the puzzle and goes through the usual retry and fallback. Finally it commits `public/daily-puzzles.json` and deploys to Firebase Hosting.
+  - Looks up the official daily by slug in the persistent cache. New puzzles must pass five tests in JavaScript, TypeScript and Python, then agree with an independent Python solver. Cached puzzles rerun all three reference solutions locally.
+  - If LeetCode or Gemini is unavailable, the problem is unsupported, or verification fails, the sync publishes the next verified reserve puzzle. If the queue is empty, the sync can still try a live alternative. A published date stays fixed unless explicitly overwritten.
+  - A separate workflow runs at 06:17 UTC and on manual dispatch. It fills up to 5 Easy, 7 Medium and 2 Hard slots, skips previously used slugs and preserves verified additions if a later request fails.
 
 ---
 
@@ -85,3 +87,11 @@ GEMINI_API_KEY=your_key node scripts/fetch-daily-leetcode.mjs --slug two-sum --f
 # Optional: use a different model for the independent brute-force cross-check
 GEMINI_API_KEY=your_key GEMINI_VERIFIER_MODEL=gemini-model-id npm run sync:daily
 ```
+
+### Puzzle reserve and cache
+
+Run `GEMINI_API_KEY=your_key npm run reserve:fill` to top up locally. A full reserve needs no API calls. Refill checks up to four candidate pages and attempts at most 20 generations per run. It never changes the public feed.
+
+Keep `data/puzzles/` (one verified puzzle per slug), `data/history.json` (UTC date to slug) and `data/reserve.json` (unused slugs in order) in Git. Daily publication commits these with the last 60 dates in `public/daily-puzzles.json`. Unpublished puzzles stay outside the Firebase build and are visible to anyone with repository access.
+
+Use `--slug` for an exact problem and `--force` to regenerate even when cached. Both modes fail without substituting a reserve puzzle. A normal rerun skips an existing date before making network requests.

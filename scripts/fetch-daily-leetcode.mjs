@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Fetches today's LeetCode Daily Coding Challenge (or a specific --slug),
- * automatically falls back to a fresh compatible live LeetCode problem if today's daily
- * uses unsupported types (TreeNode/ListNode/class design) or fails verification,
+ * reuses cached solutions, draws from the reserve on failure and tries live alternatives
+ * when the reserve is empty. The --replenish mode only updates the reserve. Daily mode
  * strictly verifies all 5 test cases across JS / TS / Python 3, and updates public/daily-puzzles.json.
  *
  * Verification has two independent layers:
@@ -13,6 +13,7 @@
  *      bug shared by all three generated reference solutions.
  *
  * Usage:
+ *   GEMINI_API_KEY=... npm run reserve:fill
  *   GEMINI_API_KEY=... node scripts/fetch-daily-leetcode.mjs [--slug two-sum] [--date YYYY-MM-DD] [--force]
  *
  * Optional: GEMINI_MODEL picks the puzzle model, GEMINI_VERIFIER_MODEL picks the model that writes
@@ -20,16 +21,15 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openBank, targets } from './puzzle-bank.mjs';
 import vm from 'node:vm';
 import { transform } from 'sucrase';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = resolve(__dirname, '..');
-const FEED_PATH = resolve(ROOT_DIR, 'public/daily-puzzles.json');
-const MAX_STORED_DAYS = 60;
 
 const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -82,7 +82,12 @@ function parseCliArgs(argv) {
 }
 
 function loadStaticBuiltInSlugs() {
-  const slugs = new Set();
+  // Some built-ins use shortened local IDs instead of LeetCode slugs.
+  const slugs = new Set([
+    'best-time-to-buy-and-sell-stock', 'longest-substring-without-repeating-characters',
+    'product-of-array-except-self', 'container-with-most-water', 'top-k-frequent-elements',
+    'search-in-rotated-sorted-array', 'longest-consecutive-sequence', 'median-of-two-sorted-arrays',
+  ]);
   for (const rel of ['src/data/puzzlesPart1.ts', 'src/data/puzzlesPart2.ts']) {
     try {
       const src = readFileSync(resolve(ROOT_DIR, rel), 'utf8');
@@ -194,8 +199,8 @@ function hashDateSeed(dateStr) {
  * so that even when LeetCode's official daily uses TreeNode/ListNode/Design classes,
  * Leetle still publishes a brand-new verified real LeetCode problem every single day.
  */
-async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs) {
-  const skip = (hashDateSeed(targetDate) % 28) * 20;
+async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs, page = 0, remaining = null) {
+  const skip = ((hashDateSeed(targetDate) + page) % 28) * 30;
   const data = await queryLeetCode(
     `query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
       problemsetQuestionList: questionList(
@@ -206,6 +211,7 @@ async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs) {
       ) {
         questions: data {
           titleSlug
+          difficulty
           isPaidOnly
           topicTags { slug }
         }
@@ -237,6 +243,7 @@ async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs) {
 
   for (const q of rawList) {
     if (!q?.titleSlug || q.isPaidOnly || excludedSlugs.has(q.titleSlug)) continue;
+    if (remaining && !(remaining[q.difficulty] > 0)) continue;
     const tags = (q.topicTags || []).map((t) => t.slug);
     if (tags.some((t) => skipTags.has(t))) {
       secondary.push(q.titleSlug);
@@ -245,7 +252,7 @@ async function fetchFallbackCandidateSlugs(targetDate, excludedSlugs) {
     }
   }
 
-  return [...preferred, ...secondary].slice(0, 8);
+  return [...preferred, ...secondary].slice(0, remaining ? 30 : 8);
 }
 
 function checkCompatibility(question) {
@@ -655,6 +662,9 @@ export function validateAndVerifyPuzzle(puzzle) {
     errors.push('tests must contain exactly 5 test cases');
     return errors;
   }
+  if (!puzzle.description || !puzzle.topic || !Array.isArray(puzzle.constraints)) {
+    errors.push('Missing description, topic or constraints');
+  }
   if (!Array.isArray(puzzle.hints) || puzzle.hints.length !== 2) {
     errors.push('hints must contain exactly 2 strings');
   }
@@ -794,7 +804,15 @@ export async function synthesizeAndVerify(question, meta, maxAttempts = 2, deps 
       `Generating 5-test Leetle puzzle for #${question.questionFrontendId} ${question.title} with ${GEMINI_MODEL} (attempt ${attempt}/${maxAttempts})...`,
     );
     const prompt = buildGeminiPrompt(question, meta, lastErrors);
-    const rawPuzzle = await generatePuzzle(prompt);
+    let rawPuzzle;
+    try {
+      rawPuzzle = await generatePuzzle(prompt);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      lastErrors = 'The response was malformed JSON. Return one valid JSON object.';
+      console.warn(lastErrors);
+      continue;
+    }
     const puzzle = normalizePuzzleShape(rawPuzzle, question, meta);
     const errors = validateAndVerifyPuzzle(puzzle);
 
@@ -815,132 +833,120 @@ export async function synthesizeAndVerify(question, meta, maxAttempts = 2, deps 
   return { ok: false, error: lastErrors || 'Verification failed' };
 }
 
-function readFeed() {
+async function generate(question) {
+  const compat = checkCompatibility(question);
+  if (!compat.ok) throw new Error(compat.reason);
+  const result = await synthesizeAndVerify(question, compat.meta);
+  if (!result.ok) throw new Error(result.error);
+  return result.puzzle;
+}
+
+function exclusions(bank) {
+  return new Set([...bank.excluded, ...loadStaticBuiltInSlugs()]);
+}
+
+export async function replenish(bank, date) {
+  const puzzles = bank.inventory();
+  const remaining = { ...targets };
+  for (const p of puzzles) remaining[p.difficulty]--;
+  const excluded = exclusions(bank);
+  const full = () => Object.values(remaining).every(n => n <= 0);
+  const capacity = Object.values(targets).reduce((sum, count) => sum + count, 0);
+  const start = puzzles.length;
+  let attempts = 0;
   try {
-    const parsed = JSON.parse(readFileSync(FEED_PATH, 'utf8'));
-    return {
-      updatedAt: parsed.updatedAt ?? null,
-      byDate: parsed.byDate && typeof parsed.byDate === 'object' ? parsed.byDate : {},
-    };
-  } catch {
-    return { updatedAt: null, byDate: {} };
-  }
-}
-
-function writeFeed(feed) {
-  const sortedKeys = Object.keys(feed.byDate).toSorted().slice(-MAX_STORED_DAYS);
-  const pruned = {};
-  for (const k of sortedKeys) {
-    pruned[k] = feed.byDate[k];
-  }
-  const payload = {
-    updatedAt: new Date().toISOString(),
-    byDate: pruned,
-  };
-  writeFileSync(FEED_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-}
-
-async function main() {
-  const opts = parseCliArgs(process.argv.slice(2));
-  const feed = readFeed();
-  const usedSlugs = new Set([
-    ...loadStaticBuiltInSlugs(),
-    ...Object.values(feed.byDate).map((p) => p?.slug).filter(Boolean),
-  ]);
-
-  let targetDate;
-  let primaryQuestion;
-
-  if (opts.slug) {
-    console.log(`Fetching LeetCode problem "${opts.slug}"...`);
-    primaryQuestion = await fetchQuestionBySlug(opts.slug);
-    if (!primaryQuestion) {
-      throw new Error(`LeetCode question not found for slug "${opts.slug}"`);
+    for (let page = 0; page < 4 && !full() && attempts < 20; page++) {
+      const slugs = await fetchFallbackCandidateSlugs(date, excluded, page, remaining);
+      for (const slug of slugs) {
+        if (full() || attempts >= 20) break;
+        if (excluded.has(slug)) continue;
+        excluded.add(slug);
+        const question = await fetchQuestionBySlug(slug);
+        if (question?.titleSlug !== slug || !(remaining[question.difficulty] > 0)) continue;
+        if (!checkCompatibility(question).ok) continue;
+        attempts++;
+        try {
+          puzzles.push(await generate(question));
+          remaining[question.difficulty]--;
+        } catch (error) {
+          if (error instanceof GeminiHttpError || !process.env.GEMINI_API_KEY) throw error;
+          console.warn(`Skipping ${slug}: ${error.message}`);
+        }
+      }
     }
-    targetDate = opts.date || new Date().toISOString().slice(0, 10);
-  } else {
-    console.log('Fetching today’s LeetCode Daily Coding Challenge...');
-    const daily = await fetchLeetCodeDaily();
-    targetDate = opts.date || daily.date;
-    primaryQuestion = daily.question;
+  } finally {
+    bank.stock(puzzles);
+    const message = `Reserve: ${puzzles.length}/${capacity} verified puzzles (+${puzzles.length - start}).`;
+    console.log(message);
+    writeStepSummary(message);
   }
+  if (!full() && puzzles.length === start) throw new Error('No eligible reserve puzzles added.');
+}
 
-  console.log(
-    `LeetCode Daily (${targetDate}): #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} [${primaryQuestion.difficulty}]`,
-  );
-
-  if (!opts.force && feed.byDate[targetDate]) {
-    const existing = feed.byDate[targetDate];
-    console.log(`Already have a verified puzzle for ${targetDate} (${existing.title}). Skipping.`);
-    writeStepSummary(
-      `### Leetle Daily Sync (${targetDate})\n- Already synced: **#${existing.number} ${existing.title}** (${existing.difficulty})`,
-    );
+export async function syncDaily(bank, { slug, force, date }, today = new Date().toISOString().slice(0, 10)) {
+  const target = date || today;
+  if (!force && bank.hasDate(target)) {
+    console.log(`Already published for ${target}. Skipping.`);
     return;
   }
 
-  const notes = [];
-  const primaryCompat = checkCompatibility(primaryQuestion);
-
-  if (primaryCompat.ok) {
-    const result = await synthesizeAndVerify(primaryQuestion, primaryCompat.meta, 2);
-    if (result.ok) {
-      feed.byDate[targetDate] = result.puzzle;
-      writeFeed(feed);
-      console.log(
-        `Verified 5/5 tests in JS, TS, Python and an independent brute-force check! Saved ${result.puzzle.title} for ${targetDate}.`,
-      );
-      writeStepSummary(
-        `### Leetle Daily Sync (${targetDate})\n- Source: Official LeetCode Daily **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅ | Independent brute force 5/5 ✅`,
-      );
-      return;
+  let puzzle;
+  let source = 'Verified cache';
+  let primarySlug = slug;
+  try {
+    if (!force && slug) puzzle = bank.cached(slug);
+    if (!puzzle) {
+      let question;
+      if (slug) {
+        question = await fetchQuestionBySlug(slug);
+        if (question?.titleSlug !== slug) throw new Error(`Question not found: ${slug}`);
+      } else {
+        const daily = await fetchLeetCodeDaily();
+        if (!date && daily.date !== today) throw new Error(`Unexpected daily date: ${daily.date}`);
+        question = daily.question;
+      }
+      primarySlug = question.titleSlug;
+      if (!force) puzzle = bank.cached(primarySlug);
+      if (!puzzle) {
+        source = slug ? 'Requested problem' : 'Official daily';
+        puzzle = await generate(question);
+      }
     }
-    notes.push(`Official daily #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} failed verification: ${result.error}`);
-  } else {
-    notes.push(`Official daily #${primaryQuestion.questionFrontendId} ${primaryQuestion.title} skipped: ${primaryCompat.reason}`);
-    console.log(`Primary daily incompatible (${primaryCompat.reason}). Searching for a fresh compatible LeetCode problem...`);
-  }
-
-  // If manual --slug was explicitly requested, fail loudly instead of substituting another problem
-  if (opts.slug) {
-    writeStepSummary(`### Leetle Daily Sync Failed (${targetDate})\n- ${notes.join('\n- ')}`);
-    throw new Error(notes.join(' | '));
-  }
-
-  // Automatic live LeetCode fallback: pick a fresh compatible real LeetCode problem so every day gets a new puzzle
-  usedSlugs.add(primaryQuestion.titleSlug);
-  const candidateSlugs = await fetchFallbackCandidateSlugs(targetDate, usedSlugs);
-  console.log(`Evaluating ${candidateSlugs.length} live LeetCode fallback candidates...`);
-
-  for (const slug of candidateSlugs) {
-    try {
-      const candidate = await fetchQuestionBySlug(slug);
-      if (!candidate) continue;
-      const compat = checkCompatibility(candidate);
-      if (!compat.ok) {
-        console.log(`Skipping candidate ${slug}: ${compat.reason}`);
-        continue;
+  } catch (error) {
+    if (slug || force) throw error;
+    console.warn(`Official daily unavailable: ${error.message}`);
+    source = 'Verified reserve';
+    puzzle = bank.take();
+    if (!puzzle) {
+      if (error instanceof GeminiHttpError) throw error;
+      source = 'Live fallback';
+      const excluded = exclusions(bank);
+      excluded.add(primarySlug);
+      for (const candidate of await fetchFallbackCandidateSlugs(target, excluded)) {
+        try {
+          const question = await fetchQuestionBySlug(candidate);
+          if (question?.titleSlug !== candidate) continue;
+          puzzle = await generate(question);
+          break;
+        } catch (failure) {
+          if (failure instanceof GeminiHttpError) throw failure;
+          console.warn(`Skipping ${candidate}: ${failure.message}`);
+        }
       }
-      const result = await synthesizeAndVerify(candidate, compat.meta, 2);
-      if (result.ok) {
-        feed.byDate[targetDate] = result.puzzle;
-        writeFeed(feed);
-        console.log(
-          `Verified fallback #${result.puzzle.number} ${result.puzzle.title} (5/5 in JS, TS, Python and the independent brute-force check) for ${targetDate}!`,
-        );
-        writeStepSummary(
-          `### Leetle Daily Sync (${targetDate})\n- ${notes.join('\n- ')}\n- Auto-selected live LeetCode fallback: **#${result.puzzle.number} ${result.puzzle.title}** (${result.puzzle.difficulty} · ${result.puzzle.topic})\n- Verification: JS 5/5 ✅ | TS 5/5 ✅ | Python 5/5 ✅ | Independent brute force 5/5 ✅`,
-        );
-        return;
-      }
-      notes.push(`Fallback ${slug} failed verification`);
-    } catch (err) {
-      if (err instanceof GeminiHttpError) throw err;
-      notes.push(`Fallback ${slug} error: ${err.message}`);
+      if (!puzzle) throw new Error(`No verified puzzle for ${target}: ${error.message}`);
     }
   }
+  bank.publish(target, puzzle);
+  const message = `${target} · ${source} · #${puzzle.number} ${puzzle.title} (${puzzle.difficulty})`;
+  console.log(message);
+  writeStepSummary(message);
+}
 
-  writeStepSummary(`### Leetle Daily Sync Failed (${targetDate})\n- ${notes.join('\n- ')}`);
-  throw new Error(`Could not produce a verified LeetCode puzzle for ${targetDate}: ${notes.join(' | ')}`);
+async function main() {
+  const args = process.argv.slice(2);
+  const bank = openBank(ROOT_DIR, validateAndVerifyPuzzle);
+  if (args.includes('--replenish')) return replenish(bank, new Date().toISOString().slice(0, 10));
+  return syncDaily(bank, parseCliArgs(args));
 }
 
 // Only sync when run as a script, so tests can import the verification helpers.

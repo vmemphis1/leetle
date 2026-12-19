@@ -1,0 +1,236 @@
+{
+  "id": "find-all-groups-of-farmland",
+  "slug": "find-all-groups-of-farmland",
+  "number": 1992,
+  "title": "Find All Groups of Farmland",
+  "difficulty": "Medium",
+  "topic": "Matrix",
+  "parAttempts": 2,
+  "parSeconds": 240,
+  "functionName": "findFarmland",
+  "pythonFunctionName": "find_farmland",
+  "description": "You are given a 0-indexed `m x n` binary matrix `land` where `0` represents forested land and `1` represents farmland. Farmland forms isolated rectangular groups. Find the top-left and bottom-right corners `[r1, c1, r2, c2]` for each distinct group.",
+  "examples": [
+    {
+      "input": "land = [[1,0],[0,1]]",
+      "output": "[[0,0,0,0],[1,1,1,1]]",
+      "explanation": "Two separate 1×1 farmland plots at opposite corners."
+    },
+    {
+      "input": "land = [[0,1,1],[0,1,1]]",
+      "output": "[[0,1,1,2]]",
+      "explanation": "One 2×2 farmland rectangle from (0,1) to (1,2)."
+    }
+  ],
+  "constraints": [
+    "m == land.length",
+    "n == land[i].length",
+    "1 <= m, n <= 300",
+    "land consists of only 0's and 1's"
+  ],
+  "hints": [
+    "Iterate through the matrix to find top-left corners of farmland groups (where a 1 has no 1 directly above or to its left).",
+    "From each top-left corner, expand right and down to find the bottom-right corner of the rectangle."
+  ],
+  "compareMode": "unordered2d",
+  "starterCode": {
+    "javascript": "function findFarmland(land) {\n  // ...\n  \n}",
+    "typescript": "function findFarmland(land: number[][]): number[][] {\n  // ...\n  return [];\n}",
+    "python": "def find_farmland(land: list[list[int]]) -> list[list[int]]:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function findFarmland(land) {\n    const m = land.length;\n    const n = land[0].length;\n    const result = [];\n    for (let r = 0; r < m; r++) {\n        for (let c = 0; c < n; c++) {\n            if (land[r][c] === 1) {\n                if ((r === 0 || land[r - 1][c] === 0) && (c === 0 || land[r][c - 1] === 0)) {\n                    let r2 = r;\n                    while (r2 + 1 < m && land[r2 + 1][c] === 1) {\n                        r2++;\n                    }\n                    let c2 = c;\n                    while (c2 + 1 < n && land[r][c2 + 1] === 1) {\n                        c2++;\n                    }\n                    result.push([r, c, r2, c2]);\n                }\n            }\n        }\n    }\n    return result;\n}",
+    "typescript": "function findFarmland(land: number[][]): number[][] {\n    const m = land.length;\n    const n = land[0].length;\n    const result: number[][] = [];\n    for (let r = 0; r < m; r++) {\n        for (let c = 0; c < n; c++) {\n            if (land[r][c] === 1) {\n                if ((r === 0 || land[r - 1][c] === 0) && (c === 0 || land[r][c - 1] === 0)) {\n                    let r2 = r;\n                    while (r2 + 1 < m && land[r2 + 1][c] === 1) {\n                        r2++;\n                    }\n                    let c2 = c;\n                    while (c2 + 1 < n && land[r][c2 + 1] === 1) {\n                        c2++;\n                    }\n                    result.push([r, c, r2, c2]);\n                }\n            }\n        }\n    }\n    return result;\n}",
+    "python": "def find_farmland(land: list[list[int]]) -> list[list[int]]:\n    m = len(land)\n    n = len(land[0])\n    result = []\n    for r in range(m):\n        for c in range(n):\n            if land[r][c] == 1:\n                if (r == 0 or land[r - 1][c] == 0) and (c == 0 or land[r][c - 1] == 0):\n                    r2 = r\n                    while r2 + 1 < m and land[r2 + 1][c] == 1:\n                        r2 += 1\n                    c2 = c\n                    while c2 + 1 < n and land[r][c2 + 1] == 1:\n                        c2 += 1\n                    result.append([r, c, r2, c2])\n    return result\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Sample 1",
+      "input": [
+        [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            1,
+            1
+          ]
+        ]
+      ],
+      "inputDisplay": "[[1,0,0],[0,1,1],[0,1,1]]",
+      "expected": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      "expectedDisplay": "[[0,0,0,0],[1,1,2,2]]",
+      "hidden": false,
+      "clue": "Single isolated farm at top-left and a 2x2 farm block."
+    },
+    {
+      "id": "t2",
+      "label": "Sample 2",
+      "input": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ],
+      "inputDisplay": "[[1,1],[1,1]]",
+      "expected": [
+        [
+          0,
+          0,
+          1,
+          1
+        ]
+      ],
+      "expectedDisplay": "[[0,0,1,1]]",
+      "hidden": false,
+      "clue": "Entire grid is a single rectangle."
+    },
+    {
+      "id": "t3",
+      "label": "No Farmland",
+      "input": [
+        [
+          [
+            0
+          ]
+        ]
+      ],
+      "inputDisplay": "[[0]]",
+      "expected": [],
+      "expectedDisplay": "[]",
+      "hidden": true,
+      "clue": "Return an empty array when no farmland exists."
+    },
+    {
+      "id": "t4",
+      "label": "Multiple Separated Farms",
+      "input": [
+        [
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1
+          ]
+        ]
+      ],
+      "inputDisplay": "[[1,0,1],[0,0,0],[1,0,1]]",
+      "expected": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          2,
+          2
+        ]
+      ],
+      "expectedDisplay": "[[0,0,0,0],[0,2,0,2],[2,0,2,0],[2,2,2,2]]",
+      "hidden": true,
+      "clue": "Check corners of multiple 1x1 farms in separate quadrants."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          [
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            0,
+            1,
+            1
+          ]
+        ]
+      ],
+      "inputDisplay": "[[1,1,0,0],[1,1,0,0],[0,0,1,1],[0,0,1,1]]",
+      "expected": [
+        [
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          2,
+          2,
+          3,
+          3
+        ]
+      ],
+      "expectedDisplay": "[[0,0,1,1],[2,2,3,3]]",
+      "hidden": true,
+      "clue": "Two distinct diagonal 2x2 blocks."
+    }
+  ]
+}

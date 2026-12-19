@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sync:daily": "node scripts/fetch-daily-leetcode.mjs",
+    "reserve:fill": "node scripts/fetch-daily-leetcode.mjs --replenish",
     "deploy": "npm run build && npx -y firebase-tools@latest deploy --only hosting"
   },
   "dependencies": {

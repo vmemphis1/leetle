@@ -1,0 +1,103 @@
+{
+  "id": "palindromic-substrings",
+  "slug": "palindromic-substrings",
+  "number": 647,
+  "title": "Palindromic Substrings",
+  "difficulty": "Medium",
+  "topic": "String",
+  "parAttempts": 3,
+  "parSeconds": 300,
+  "functionName": "countSubstrings",
+  "pythonFunctionName": "count_substrings",
+  "description": "Count nonempty contiguous substrings of s that read the same forward and backward. Count different positions separately.",
+  "examples": [
+    {
+      "input": "s = \"abc\"",
+      "output": "3"
+    },
+    {
+      "input": "s = \"aaa\"",
+      "output": "6"
+    }
+  ],
+  "constraints": [
+    "1 <= s.length <= 1000, lowercase English letters only."
+  ],
+  "hints": [
+    "Consider both odd and even lengths.",
+    "Expand around letters and gaps until the ends disagree."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function countSubstrings(s) {\n  // Your code here\n}",
+    "typescript": "function countSubstrings(s: string): number {\n  // Your code here\n}",
+    "python": "def count_substrings(s):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function countSubstrings(s) {\n  let count=0;\n  for(let c=0;c<2*s.length-1;c++) {\n    let l=Math.floor(c/2), r=Math.ceil(c/2);\n    while(l>=0 && r<s.length && s[l--]===s[r++]) count++;\n  }\n  return count;\n}",
+    "typescript": "function countSubstrings(s: string): number {\n  let count=0;\n  for(let c=0;c<2*s.length-1;c++) {\n    let l=Math.floor(c/2), r=Math.ceil(c/2);\n    while(l>=0 && r<s.length && s[l--]===s[r++]) count++;\n  }\n  return count;\n}",
+    "python": "def count_substrings(s):\n    count = 0\n    for c in range(2*len(s)-1):\n        l,r = c//2,(c+1)//2\n        while l>=0 and r<len(s) and s[l]==s[r]:\n            count += 1\n            l -= 1\n            r += 1\n    return count\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        "z"
+      ],
+      "inputDisplay": "s = \"z\"",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Count a single character."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        "aa"
+      ],
+      "inputDisplay": "s = \"aa\"",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": false,
+      "clue": "Include even lengths."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        "abba"
+      ],
+      "inputDisplay": "s = \"abba\"",
+      "expected": 6,
+      "expectedDisplay": "6",
+      "hidden": true,
+      "clue": "Expand through the middle gap."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        "ababa"
+      ],
+      "inputDisplay": "s = \"ababa\"",
+      "expected": 9,
+      "expectedDisplay": "9",
+      "hidden": true,
+      "clue": "Overlapping matches count."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        "aaaaa"
+      ],
+      "inputDisplay": "s = \"aaaaa\"",
+      "expected": 15,
+      "expectedDisplay": "15",
+      "hidden": true,
+      "clue": "Count occurrences, not distinct strings."
+    }
+  ]
+}

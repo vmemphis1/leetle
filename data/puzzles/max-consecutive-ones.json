@@ -1,0 +1,128 @@
+{
+  "id": "max-consecutive-ones",
+  "slug": "max-consecutive-ones",
+  "number": 485,
+  "title": "Max Consecutive Ones",
+  "difficulty": "Easy",
+  "topic": "Array",
+  "parAttempts": 3,
+  "parSeconds": 180,
+  "functionName": "findMaxConsecutiveOnes",
+  "pythonFunctionName": "find_max_consecutive_ones",
+  "description": "Return the length of the longest uninterrupted run of ones in the binary array nums.",
+  "examples": [
+    {
+      "input": "nums = [1,1,0,1,1,1]",
+      "output": "3"
+    },
+    {
+      "input": "nums = [1,0,1,1,0]",
+      "output": "2"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 100000, each value is 0 or 1."
+  ],
+  "hints": [
+    "A zero breaks the current run.",
+    "Update the best length whenever the current run grows."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function findMaxConsecutiveOnes(nums) {\n  // Your code here\n}",
+    "typescript": "function findMaxConsecutiveOnes(nums: number[]): number {\n  // Your code here\n}",
+    "python": "def find_max_consecutive_ones(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function findMaxConsecutiveOnes(nums) {\n  let run=0, best=0;\n  for(const x of nums) {\n    run=x ? run+1 : 0;\n    best=Math.max(best,run);\n  }\n  return best;\n}",
+    "typescript": "function findMaxConsecutiveOnes(nums: number[]): number {\n  let run=0, best=0;\n  for(const x of nums) {\n    run=x ? run+1 : 0;\n    best=Math.max(best,run);\n  }\n  return best;\n}",
+    "python": "def find_max_consecutive_ones(nums):\n    best = run = 0\n    for x in nums:\n        run = run+1 if x else 0\n        best = max(best,run)\n    return best\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          0
+        ]
+      ],
+      "inputDisplay": "nums = [0]",
+      "expected": 0,
+      "expectedDisplay": "0",
+      "hidden": false,
+      "clue": "There may be no ones."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          1
+        ]
+      ],
+      "inputDisplay": "nums = [1]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "A single one counts."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          1,
+          1,
+          1,
+          0
+        ]
+      ],
+      "inputDisplay": "nums = [1,1,1,0]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Remember earlier runs."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          1,
+          0,
+          1,
+          0,
+          1
+        ]
+      ],
+      "inputDisplay": "nums = [1,0,1,0,1]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "Do not skip zeros."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1
+        ]
+      ],
+      "inputDisplay": "nums = [0,1,1,0,0,1,1,1,1]",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": true,
+      "clue": "Include the final run."
+    }
+  ]
+}

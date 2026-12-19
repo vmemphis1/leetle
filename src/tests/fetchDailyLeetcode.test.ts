@@ -290,3 +290,13 @@ describe('Daily sync Gemini requests', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+it('regenerates malformed JSON before verifying the puzzle', async () => {
+  const generatePuzzle = vi.fn().mockRejectedValueOnce(new SyntaxError('bad JSON')).mockResolvedValue(correctPuzzle);
+  const result = await synthesizeAndVerify(question, meta, 2, {
+    generatePuzzle,
+    generateSolver: async () => ({ python: bruteForcePy }),
+  });
+  expect(result.ok).toBe(true);
+  expect(generatePuzzle).toHaveBeenCalledTimes(2);
+});

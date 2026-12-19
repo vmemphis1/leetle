@@ -1,0 +1,103 @@
+{
+  "id": "first-unique-character-in-a-string",
+  "slug": "first-unique-character-in-a-string",
+  "number": 387,
+  "title": "First Unique Character in a String",
+  "difficulty": "Easy",
+  "topic": "String",
+  "parAttempts": 3,
+  "parSeconds": 180,
+  "functionName": "firstUniqChar",
+  "pythonFunctionName": "first_uniq_char",
+  "description": "Return the zero-based index of the first character in s that appears exactly once. Return -1 if there is none.",
+  "examples": [
+    {
+      "input": "s = \"leetcode\"",
+      "output": "0"
+    },
+    {
+      "input": "s = \"loveleetcode\"",
+      "output": "2"
+    }
+  ],
+  "constraints": [
+    "1 <= s.length <= 100000, lowercase English letters only."
+  ],
+  "hints": [
+    "Count all occurrences first.",
+    "Scan the original string in order using the counts."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function firstUniqChar(s) {\n  // Your code here\n}",
+    "typescript": "function firstUniqChar(s: string): number {\n  // Your code here\n}",
+    "python": "def first_uniq_char(s):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function firstUniqChar(s) {\n  const counts=new Map();\n  for(const c of s) counts.set(c,(counts.get(c)||0)+1);\n  return [...s].findIndex(c=>counts.get(c)===1);\n}",
+    "typescript": "function firstUniqChar(s: string): number {\n  const counts=new Map();\n  for(const c of s) counts.set(c,(counts.get(c)||0)+1);\n  return [...s].findIndex(c=>counts.get(c)===1);\n}",
+    "python": "def first_uniq_char(s):\n    counts = Counter(s)\n    return next((i for i,c in enumerate(s) if counts[c]==1),-1)\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        "a"
+      ],
+      "inputDisplay": "s = \"a\"",
+      "expected": 0,
+      "expectedDisplay": "0",
+      "hidden": false,
+      "clue": "Indices start at zero."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        "aabb"
+      ],
+      "inputDisplay": "s = \"aabb\"",
+      "expected": -1,
+      "expectedDisplay": "-1",
+      "hidden": false,
+      "clue": "Handle no unique characters."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        "aab"
+      ],
+      "inputDisplay": "s = \"aab\"",
+      "expected": 2,
+      "expectedDisplay": "2",
+      "hidden": true,
+      "clue": "Check the last index."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        "zabz"
+      ],
+      "inputDisplay": "s = \"zabz\"",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "Return the first valid position."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        "abacbdc"
+      ],
+      "inputDisplay": "s = \"abacbdc\"",
+      "expected": 5,
+      "expectedDisplay": "5",
+      "hidden": true,
+      "clue": "Count across the whole string."
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "id": "arithmetic-slices",
+  "slug": "arithmetic-slices",
+  "number": 413,
+  "title": "Arithmetic Slices",
+  "difficulty": "Medium",
+  "topic": "Dynamic Programming",
+  "parAttempts": 3,
+  "parSeconds": 300,
+  "functionName": "numberOfArithmeticSlices",
+  "pythonFunctionName": "number_of_arithmetic_slices",
+  "description": "Count contiguous subarrays of at least three elements where every adjacent pair has the same difference. Count overlapping slices separately.",
+  "examples": [
+    {
+      "input": "nums = [1,2,3,4]",
+      "output": "3"
+    },
+    {
+      "input": "nums = [1,3,4]",
+      "output": "0"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 5000, -1000 <= nums[i] <= 1000"
+  ],
+  "hints": [
+    "Count slices ending at each position.",
+    "When two consecutive differences match, extend previous slices and add one triple."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function numberOfArithmeticSlices(nums) {\n  // Your code here\n}",
+    "typescript": "function numberOfArithmeticSlices(nums: number[]): number {\n  // Your code here\n}",
+    "python": "def number_of_arithmetic_slices(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function numberOfArithmeticSlices(nums) {\n  let total=0, end=0;\n  for(let i=2;i<nums.length;i++) {\n    end=nums[i]+nums[i-2]===2*nums[i-1] ? end+1 : 0;\n    total+=end;\n  }\n  return total;\n}",
+    "typescript": "function numberOfArithmeticSlices(nums: number[]): number {\n  let total=0, end=0;\n  for(let i=2;i<nums.length;i++) {\n    end=nums[i]+nums[i-2]===2*nums[i-1] ? end+1 : 0;\n    total+=end;\n  }\n  return total;\n}",
+    "python": "def number_of_arithmetic_slices(nums):\n    total = end = 0\n    for a,b,c in zip(nums,nums[1:],nums[2:]):\n        end = end+1 if b-a==c-b else 0\n        total += end\n    return total\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          1,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [1,2]",
+      "expected": 0,
+      "expectedDisplay": "0",
+      "hidden": false,
+      "clue": "Length must reach three."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          7,
+          7,
+          7
+        ]
+      ],
+      "inputDisplay": "nums = [7,7,7]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Zero is a difference."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          9,
+          6,
+          3,
+          0
+        ]
+      ],
+      "inputDisplay": "nums = [9,6,3,0]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Differences can be negative."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          5,
+          7
+        ]
+      ],
+      "inputDisplay": "nums = [1,2,3,5,7]",
+      "expected": 2,
+      "expectedDisplay": "2",
+      "hidden": true,
+      "clue": "Restart after a change."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          0,
+          2,
+          4,
+          6,
+          8
+        ]
+      ],
+      "inputDisplay": "nums = [0,2,4,6,8]",
+      "expected": 6,
+      "expectedDisplay": "6",
+      "hidden": true,
+      "clue": "Include longer slices."
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "id": "largest-rectangle-in-histogram",
+  "slug": "largest-rectangle-in-histogram",
+  "number": 84,
+  "title": "Largest Rectangle in Histogram",
+  "difficulty": "Hard",
+  "topic": "Monotonic Stack",
+  "parAttempts": 3,
+  "parSeconds": 480,
+  "functionName": "largestRectangleArea",
+  "pythonFunctionName": "largest_rectangle_area",
+  "description": "Adjacent histogram bars have width 1 and the given nonnegative heights. Return the largest area of a rectangle under the bars with its base on the horizontal axis.",
+  "examples": [
+    {
+      "input": "heights = [2,1,5,6,2,3]",
+      "output": "10"
+    },
+    {
+      "input": "heights = [2,4]",
+      "output": "4"
+    }
+  ],
+  "constraints": [
+    "1 <= heights.length <= 100000, 0 <= heights[i] <= 10000"
+  ],
+  "hints": [
+    "The shortest bar limits each span.",
+    "Keep increasing bar indices on a stack. A shorter bar closes taller spans."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function largestRectangleArea(heights) {\n  // Your code here\n}",
+    "typescript": "function largestRectangleArea(heights: number[]): number {\n  // Your code here\n}",
+    "python": "def largest_rectangle_area(heights):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function largestRectangleArea(heights) {\n  const stack=[-1], h=[...heights,0];\n  let best=0;\n  for(let i=0;i<h.length;i++) {\n    while(stack.length>1 && h[stack[stack.length-1]]>h[i]) {\n      const height=h[stack[stack.length-1]];\n      stack.pop();\n      best=Math.max(best,height*(i-stack[stack.length-1]-1));\n    }\n    stack.push(i);\n  }\n  return best;\n}",
+    "typescript": "function largestRectangleArea(heights: number[]): number {\n  const stack=[-1], h=[...heights,0];\n  let best=0;\n  for(let i=0;i<h.length;i++) {\n    while(stack.length>1 && h[stack[stack.length-1]]>h[i]) {\n      const height=h[stack[stack.length-1]];\n      stack.pop();\n      best=Math.max(best,height*(i-stack[stack.length-1]-1));\n    }\n    stack.push(i);\n  }\n  return best;\n}",
+    "python": "def largest_rectangle_area(heights):\n    stack = [-1]\n    best = 0\n    for i,x in enumerate(heights+[0]):\n        while len(stack)>1 and heights[stack[-1]]>x:\n            best = max(best,heights[stack.pop()]*(i-stack[-1]-1))\n        stack.append(i)\n    return best\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          0
+        ]
+      ],
+      "inputDisplay": "heights = [0]",
+      "expected": 0,
+      "expectedDisplay": "0",
+      "hidden": false,
+      "clue": "Zero area is possible."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          3,
+          3,
+          3
+        ]
+      ],
+      "inputDisplay": "heights = [3,3,3]",
+      "expected": 9,
+      "expectedDisplay": "9",
+      "hidden": false,
+      "clue": "Combine equal heights."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "inputDisplay": "heights = [1,2,3,4]",
+      "expected": 6,
+      "expectedDisplay": "6",
+      "hidden": true,
+      "clue": "Close spans at the end."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          5,
+          0,
+          4,
+          4
+        ]
+      ],
+      "inputDisplay": "heights = [5,0,4,4]",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": true,
+      "clue": "A zero divides spans."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          5,
+          4,
+          3,
+          2,
+          1
+        ]
+      ],
+      "inputDisplay": "heights = [5,4,3,2,1]",
+      "expected": 9,
+      "expectedDisplay": "9",
+      "hidden": true,
+      "clue": "Width can offset height."
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "id": "single-number",
+  "slug": "single-number",
+  "number": 136,
+  "title": "Single Number",
+  "difficulty": "Easy",
+  "topic": "Bit Manipulation",
+  "parAttempts": 3,
+  "parSeconds": 180,
+  "functionName": "singleNumber",
+  "pythonFunctionName": "single_number",
+  "description": "Every integer in nums appears twice except one that appears once. Return that integer in linear time using constant extra space.",
+  "examples": [
+    {
+      "input": "nums = [2,2,1]",
+      "output": "1"
+    },
+    {
+      "input": "nums = [4,1,2,1,2]",
+      "output": "4"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 30000, -30000 <= nums[i] <= 30000"
+  ],
+  "hints": [
+    "Look for an operation that cancels equal pairs.",
+    "XOR is associative and x XOR x equals zero."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function singleNumber(nums) {\n  // Your code here\n}",
+    "typescript": "function singleNumber(nums: number[]): number {\n  // Your code here\n}",
+    "python": "def single_number(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function singleNumber(nums) {\n  return nums.reduce((a,b)=>a^b,0);\n}",
+    "typescript": "function singleNumber(nums: number[]): number {\n  return nums.reduce((a,b)=>a^b,0);\n}",
+    "python": "def single_number(nums):\n    return functools.reduce(lambda a,b:a^b,nums,0)\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          7
+        ]
+      ],
+      "inputDisplay": "nums = [7]",
+      "expected": 7,
+      "expectedDisplay": "7",
+      "hidden": false,
+      "clue": "A pair is not required."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          0,
+          2,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [0,2,2]",
+      "expected": 0,
+      "expectedDisplay": "0",
+      "hidden": false,
+      "clue": "Zero can be unique."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          -1,
+          8,
+          8
+        ]
+      ],
+      "inputDisplay": "nums = [-1,8,8]",
+      "expected": -1,
+      "expectedDisplay": "-1",
+      "hidden": true,
+      "clue": "Preserve the sign."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          2,
+          3,
+          4,
+          2,
+          3
+        ]
+      ],
+      "inputDisplay": "nums = [2,3,4,2,3]",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": true,
+      "clue": "Pairs may be separated."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          -8,
+          8,
+          0,
+          0,
+          -8
+        ]
+      ],
+      "inputDisplay": "nums = [-8,8,0,0,-8]",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": true,
+      "clue": "Opposite signs differ."
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "id": "first-missing-positive",
+  "slug": "first-missing-positive",
+  "number": 41,
+  "title": "First Missing Positive",
+  "difficulty": "Hard",
+  "topic": "Array",
+  "parAttempts": 3,
+  "parSeconds": 480,
+  "functionName": "firstMissingPositive",
+  "pythonFunctionName": "first_missing_positive",
+  "description": "Find the smallest positive integer absent from nums. Aim for linear time and constant extra space.",
+  "examples": [
+    {
+      "input": "nums = [1,2,0]",
+      "output": "3"
+    },
+    {
+      "input": "nums = [3,4,-1,1]",
+      "output": "2"
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 100000, values are signed 32-bit integers."
+  ],
+  "hints": [
+    "The answer is at most n + 1.",
+    "Move each in-range value x to position x - 1, stopping on duplicates."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function firstMissingPositive(nums) {\n  // Your code here\n}",
+    "typescript": "function firstMissingPositive(nums: number[]): number {\n  // Your code here\n}",
+    "python": "def first_missing_positive(nums):\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function firstMissingPositive(nums) {\n  for (let i=0; i<nums.length; i++) {\n    while (nums[i]>0 && nums[i]<=nums.length && nums[nums[i]-1]!==nums[i]) {\n      const j=nums[i]-1;\n      [nums[i],nums[j]]=[nums[j],nums[i]];\n    }\n  }\n  for (let i=0;i<nums.length;i++) if(nums[i]!==i+1) return i+1;\n  return nums.length+1;\n}",
+    "typescript": "function firstMissingPositive(nums: number[]): number {\n  for (let i=0; i<nums.length; i++) {\n    while (nums[i]>0 && nums[i]<=nums.length && nums[nums[i]-1]!==nums[i]) {\n      const j=nums[i]-1;\n      [nums[i],nums[j]]=[nums[j],nums[i]];\n    }\n  }\n  for (let i=0;i<nums.length;i++) if(nums[i]!==i+1) return i+1;\n  return nums.length+1;\n}",
+    "python": "def first_missing_positive(nums):\n    for i in range(len(nums)):\n        while 1 <= nums[i] <= len(nums) and nums[nums[i]-1] != nums[i]:\n            j = nums[i]-1\n            nums[i],nums[j] = nums[j],nums[i]\n    return next((i for i,x in enumerate(nums,1) if i!=x),len(nums)+1)\n"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          0
+        ]
+      ],
+      "inputDisplay": "nums = [0]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Zero is not positive."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          1
+        ]
+      ],
+      "inputDisplay": "nums = [1]",
+      "expected": 2,
+      "expectedDisplay": "2",
+      "hidden": false,
+      "clue": "The answer can exceed the length."
+    },
+    {
+      "id": "t3",
+      "label": "Case 3",
+      "input": [
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [1,1,2]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Avoid cycling duplicates."
+    },
+    {
+      "id": "t4",
+      "label": "Case 4",
+      "input": [
+        [
+          4,
+          2,
+          1,
+          5
+        ]
+      ],
+      "inputDisplay": "nums = [4,2,1,5]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Check internal gaps."
+    },
+    {
+      "id": "t5",
+      "label": "Case 5",
+      "input": [
+        [
+          -3,
+          8,
+          7,
+          2
+        ]
+      ],
+      "inputDisplay": "nums = [-3,8,7,2]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "Start checking from one."
+    }
+  ]
+}

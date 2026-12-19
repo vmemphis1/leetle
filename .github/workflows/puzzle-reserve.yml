@@ -1,0 +1,48 @@
+name: Replenish verified puzzles
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-leetcode-sync
+  cancel-in-progress: false
+
+jobs:
+  replenish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Refill reserve
+        id: refill
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run reserve:fill
+      - name: Save verified additions even after a partial refill
+        run: |
+          npm test
+          git add data/puzzles data/reserve.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: replenish verified puzzle reserve"
+            git push
+          fi
+      - name: Report incomplete run
+        if: steps.refill.outcome == 'failure'
+        run: exit 1
