@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildIndependentSolverPrompt,
   crossCheckWithIndependentSolver,
@@ -239,5 +239,54 @@ describe('Daily sync: independent brute-force cross-check', () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Independent check failed t4');
     expect(result.error).toContain('Independent check failed t5');
+  });
+});
+
+describe('Daily sync Gemini requests', () => {
+  const fetchMock = vi.fn();
+  const success = (value: unknown) =>
+    Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    vi.stubGlobal('fetch', fetchMock.mockReset());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('retries the same puzzle and verifier prompts within one verification attempt', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(success(correctPuzzle))
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(success({ python: bruteForcePy }));
+    const result = synthesizeAndVerify(question, meta, 1);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5001);
+    await expect(result).resolves.toMatchObject({ ok: true });
+    const bodies = fetchMock.mock.calls.map(([, options]) => options.body);
+    expect(bodies).toEqual([bodies[0], bodies[0], bodies[2], bodies[2]]);
+    expect(bodies[0]).not.toEqual(bodies[2]);
+  });
+
+  it('stops after three retries even during independent verification', async () => {
+    fetchMock.mockResolvedValueOnce(success(correctPuzzle))
+      .mockImplementation(() => Promise.resolve(new Response('busy', { status: 503 })));
+    const failure = expect(synthesizeAndVerify(question, meta)).rejects.toThrow('HTTP 503: busy');
+    await vi.runAllTimersAsync();
+    await failure;
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('fails immediately on invalid credentials', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('denied', { status: 403 }));
+    await expect(synthesizeAndVerify(question, meta)).rejects.toThrow('HTTP 403: denied');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
