@@ -887,12 +887,6 @@
     gap: 6px;
   }
 
-  .disclosure__tag {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--accent-green);
-  }
-
   .constraints-list {
     margin-block-start: 8px;
     padding-inline-start: 18px;
@@ -921,12 +915,6 @@
       border: 1px solid var(--border-subtle);
       color: var(--text-primary);
     }
-  }
-
-  .hint-item__locked {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    font-style: italic;
   }
 
   /* Right Code Editor + Output Pane */

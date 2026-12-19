@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Clock, Lightbulb, Target } from 'lucide-react';
+import { Clock, Lightbulb } from 'lucide-react';
 import type { AttemptRecord, Puzzle } from '../types';
 import { formatDuration } from '../utils/daily';
 import { WordleGrid } from './WordleGrid';
@@ -52,10 +52,6 @@ export function ProblemPanel({
             <span className="pill pill--muted">{puzzle.topic}</span>
           </div>
           <div className="problem-header__metrics">
-            <span className="metric-inline" aria-label={`Target par ${puzzle.parAttempts} attempts`}>
-              <Target size={13} aria-hidden="true" />
-              Par {puzzle.parAttempts}
-            </span>
             <span className="metric-inline metric-inline--mono" aria-label={`Elapsed time ${formatDuration(elapsedSeconds)}`}>
               <Clock size={13} aria-hidden="true" />
               {formatDuration(elapsedSeconds)}
@@ -121,29 +117,22 @@ export function ProblemPanel({
               <Lightbulb size={14} aria-hidden="true" />
               <span>Hint Vault ({hintsUnlocked}/2)</span>
             </span>
-            {hintsUnlocked === 0 && status === 'playing' && (
-              <span className="disclosure__tag">+30 XP No-Hint Bonus active</span>
-            )}
           </summary>
           <div className="hint-vault">
             {puzzle.hints.map((hint, idx) => {
               const isRevealed = idx < hintsUnlocked || status !== 'playing';
+              if (!isRevealed && idx !== hintsUnlocked) return null;
               return (
                 <div key={idx} className={`hint-item ${isRevealed ? 'is-open' : ''}`}>
                   {isRevealed ? (
                     <p>
                       <strong>Hint {idx + 1}:</strong> {hint}
                     </p>
-                  ) : idx === hintsUnlocked ? (
+                  ) : (
                     <button type="button" className="btn btn--subtle btn--sm" onClick={onUnlockHint}>
                       <Lightbulb size={14} aria-hidden="true" />
-                      <span>
-                        Reveal Hint {idx + 1}
-                        {hintsUnlocked === 0 ? ' (forfeits +30 No-Hint XP)' : ''}
-                      </span>
+                      <span>Reveal Hint {idx + 1}</span>
                     </button>
-                  ) : (
-                    <p className="hint-item__locked">Unlock Hint 1 first.</p>
                   )}
                 </div>
               );

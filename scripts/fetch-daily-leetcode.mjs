@@ -411,6 +411,32 @@ REQUIREMENTS:
 5. Return a plain JSON-serialisable value of the stated return type. Never hardcode answers for the arguments above: the function must work for any valid input.${retrySection}`;
 }
 
+class GeminiHttpError extends Error {}
+
+// Keep service outages separate from attempts to correct a generated puzzle or solver.
+async function requestGemini(url, body, model) {
+  const delays = [5_000, 15_000, 45_000];
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (response.ok) return response.json();
+
+    const detail = await response.text();
+    const delay = delays[attempt];
+    if (!delay || ![500, 502, 503, 504].includes(response.status)) {
+      throw new GeminiHttpError(`Gemini API HTTP ${response.status}: ${detail.slice(0, 300)}`);
+    }
+    console.warn(
+      `Gemini ${model} HTTP ${response.status}. Retrying in ${delay / 1000}s (${attempt + 1}/${delays.length}).`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}
+
 async function generateWithGemini(prompt, { model = GEMINI_MODEL, temperature = 0.2 } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -418,25 +444,14 @@ async function generateWithGemini(prompt, { model = GEMINI_MODEL, temperature = 
   }
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature,
-        responseMimeType: 'application/json',
-      },
-    }),
-    signal: AbortSignal.timeout(45_000),
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature,
+      responseMimeType: 'application/json',
+    },
   });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Gemini API HTTP ${res.status}: ${body.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
+  const data = await requestGemini(url, body, model);
   const parts = data?.candidates?.[0]?.content?.parts ?? [];
   const rawText = parts
     .filter((p) => !p.thought && typeof p.text === 'string')
@@ -738,6 +753,7 @@ export async function crossCheckWithIndependentSolver(
         throw new Error(`Solver returned no value for ${missing.join(', ')}.`);
       }
     } catch (err) {
+      if (err instanceof GeminiHttpError) throw err;
       runFailure = describeRunFailure(err);
       console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} could not be used: ${runFailure}`);
       continue;
@@ -918,6 +934,7 @@ async function main() {
       }
       notes.push(`Fallback ${slug} failed verification`);
     } catch (err) {
+      if (err instanceof GeminiHttpError) throw err;
       notes.push(`Fallback ${slug} error: ${err.message}`);
     }
   }

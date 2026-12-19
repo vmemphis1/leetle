@@ -123,10 +123,7 @@ export function TestInspector({
             {revealLevel === 'locked' && (
               <div className="inspector__locked">
                 <Lock size={15} aria-hidden="true" />
-                <span>
-                  Hidden test case. Hit <strong>Submit Attempt</strong> to probe it — each miss
-                  reveals a stronger clue.
-                </span>
+                <span>Hidden test case.</span>
               </div>
             )}
 
