@@ -3,5 +3,6 @@
   "2026-12-16": "longest-non-decreasing-subarray-after-replacing-at-most-one-element",
   "2026-12-17": "longest-arithmetic-sequence-after-changing-at-most-one-element",
   "2026-12-18": "kth-smallest-element-in-a-sorted-matrix",
-  "2026-12-19": "contains-duplicate"
+  "2026-12-19": "contains-duplicate",
+  "2026-12-20": "maximum-product-subarray"
 }
