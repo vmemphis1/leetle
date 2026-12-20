@@ -53,7 +53,7 @@ export function ResultsModal({
   const lang = progress.attempts.at(-1)?.language ?? progress.language;
   const referenceLang = lang === 'java' || lang === 'cpp' || lang === 'c' ? 'python' : lang;
   const { current: rank, next: nextRank, progressPct } = getRankForXp(stats.xp);
-  const shareText = buildShareText(puzzle, progress, stats, dailyNumber);
+  const shareText = buildShareText(puzzle, progress, dailyNumber);
 
   const handleCopy = async () => {
     try {

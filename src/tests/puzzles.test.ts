@@ -218,10 +218,12 @@ describe('Daily Schedule & Gamification', () => {
     expect(newBadges).toContain('one_shot');
     expect(newBadges).toContain('speed_demon');
 
-    const share = buildShareText(puzzle, { ...progress, xpEarned: xpBreakdown?.total }, nextStats, 1);
+    const share = buildShareText(puzzle, { ...progress, xpEarned: xpBreakdown?.total }, 1);
     expect(share).toContain('LEETLE #1 — Two Sum');
     expect(share).toContain('1/6 (Python)');
     expect(share).toContain('🟩🟩🟩🟩🟩');
+    expect(share).not.toContain('🔥');
+    expect(share).not.toContain('XP');
   });
 
   it('prefers live daily-puzzles.json feed entry and merges into archive without duplicates', () => {

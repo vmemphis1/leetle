@@ -317,7 +317,6 @@ export function applyCompletedGameToStats(
 export function buildShareText(
   puzzle: Puzzle,
   progress: PuzzleProgress,
-  stats: PlayerStats,
   dailyNumber?: number,
 ): string {
   const headerTag =
@@ -335,10 +334,7 @@ export function buildShareText(
     )
     .join('\n');
 
-  const streakPart = stats.dailyStreak > 0 ? ` • 🔥 ${stats.dailyStreak}` : '';
-  const xpPart = progress.xpEarned ? ` • ⚡ +${progress.xpEarned} XP` : '';
-
-  return `${headerTag} — ${puzzle.title}\n${score} (${lang}) • ${formatDuration(progress.elapsedSeconds)}${streakPart}${xpPart}\n\n${rows}`;
+  return `${headerTag} — ${puzzle.title}\n${score} (${lang}) • ${formatDuration(progress.elapsedSeconds)}\n\n${rows}`;
 }
 
 const STATS_KEY = 'leetle:stats:v1';
