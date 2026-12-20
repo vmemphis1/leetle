@@ -115,7 +115,7 @@ export function ProblemPanel({
           <summary className="disclosure__summary">
             <span className="disclosure__label-group">
               <Lightbulb size={14} aria-hidden="true" />
-              <span>Hint Vault ({hintsUnlocked}/2)</span>
+              <span>Hints ({hintsUnlocked}/2)</span>
             </span>
           </summary>
           <div className="hint-vault">
