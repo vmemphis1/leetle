@@ -1,0 +1,105 @@
+{
+  "id": "number-of-1-bits",
+  "slug": "number-of-1-bits",
+  "number": 191,
+  "title": "Number of 1 Bits",
+  "difficulty": "Easy",
+  "topic": "Bit Manipulation",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "hammingWeight",
+  "pythonFunctionName": "hamming_weight",
+  "description": "Given a positive integer `n`, write a function that returns the number of set bits (1s) in its binary representation, commonly known as the Hamming weight.",
+  "examples": [
+    {
+      "input": "n = 11",
+      "output": "3",
+      "explanation": "The input binary string 1011 has three set bits."
+    },
+    {
+      "input": "n = 128",
+      "output": "1",
+      "explanation": "The input binary string 10000000 has one set bit."
+    }
+  ],
+  "constraints": [
+    "1 <= n <= 2^31 - 1"
+  ],
+  "hints": [
+    "Consider using the bitwise AND operation with n and n - 1.",
+    "Each operation n & (n - 1) clears the least significant set bit."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function hammingWeight(n) {\n  // ...\n  \n}",
+    "typescript": "function hammingWeight(n: number): number {\n  // ...\n  return 0;\n}",
+    "python": "def hamming_weight(n: int) -> int:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function hammingWeight(n) {\n  let count = 0;\n  while (n > 0) {\n    n &= n - 1;\n    count++;\n  }\n  return count;\n}",
+    "typescript": "function hammingWeight(n: number): number {\n  let count = 0;\n  while (n > 0) {\n    n &= n - 1;\n    count++;\n  }\n  return count;\n}",
+    "python": "def hamming_weight(n: int) -> int:\n    count = 0\n    while n > 0:\n        n &= n - 1\n        count += 1\n    return count"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        1
+      ],
+      "inputDisplay": "1",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Powers of two have only one set bit."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        3
+      ],
+      "inputDisplay": "3",
+      "expected": 2,
+      "expectedDisplay": "2",
+      "hidden": false,
+      "clue": "Binary for 3 is 11."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        2147483647
+      ],
+      "inputDisplay": "2147483647",
+      "expected": 31,
+      "expectedDisplay": "31",
+      "hidden": true,
+      "clue": "This is 2^31 - 1, consisting of all ones in 31-bit binary."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        42
+      ],
+      "inputDisplay": "42",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Binary for 42 is 101010."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        1073741824
+      ],
+      "inputDisplay": "1073741824",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "This represents 2^30, a large power of two."
+    }
+  ]
+}
