@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T00:06:15.875Z",
+  "updatedAt": "2026-12-21T00:06:08.169Z",
   "byDate": {
     "2026-12-15": {
       "id": "find-all-groups-of-farmland",
@@ -939,6 +939,131 @@
           "expectedDisplay": "15",
           "hidden": true,
           "clue": "Restart after a zero."
+        }
+      ]
+    },
+    "2026-12-21": {
+      "id": "missing-number",
+      "slug": "missing-number",
+      "number": 268,
+      "title": "Missing Number",
+      "difficulty": "Easy",
+      "topic": "Array",
+      "parAttempts": 3,
+      "parSeconds": 180,
+      "functionName": "missingNumber",
+      "pythonFunctionName": "missing_number",
+      "description": "An array of length n contains distinct numbers from 0 through n inclusive. Return the single missing number.",
+      "examples": [
+        {
+          "input": "nums = [3,0,1]",
+          "output": "2"
+        },
+        {
+          "input": "nums = [0,1]",
+          "output": "2"
+        }
+      ],
+      "constraints": [
+        "1 <= n <= 10000, 0 <= nums[i] <= n"
+      ],
+      "hints": [
+        "Include both endpoints.",
+        "Subtract the array sum from the sum of 0 through n."
+      ],
+      "compareMode": "exact",
+      "starterCode": {
+        "javascript": "function missingNumber(nums) {\n  // Your code here\n}",
+        "typescript": "function missingNumber(nums: number[]): number {\n  // Your code here\n}",
+        "python": "def missing_number(nums):\n    pass\n"
+      },
+      "referenceSolution": {
+        "javascript": "function missingNumber(nums) {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
+        "typescript": "function missingNumber(nums: number[]): number {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
+        "python": "def missing_number(nums):\n    n = len(nums)\n    return n*(n+1)//2 - sum(nums)\n"
+      },
+      "tests": [
+        {
+          "id": "t1",
+          "label": "Case 1",
+          "input": [
+            [
+              0
+            ]
+          ],
+          "inputDisplay": "nums = [0]",
+          "expected": 1,
+          "expectedDisplay": "1",
+          "hidden": false,
+          "clue": "The missing value may be n."
+        },
+        {
+          "id": "t2",
+          "label": "Case 2",
+          "input": [
+            [
+              1
+            ]
+          ],
+          "inputDisplay": "nums = [1]",
+          "expected": 0,
+          "expectedDisplay": "0",
+          "hidden": false,
+          "clue": "Check zero."
+        },
+        {
+          "id": "t3",
+          "label": "Case 3",
+          "input": [
+            [
+              4,
+              1,
+              0,
+              2
+            ]
+          ],
+          "inputDisplay": "nums = [4,1,0,2]",
+          "expected": 3,
+          "expectedDisplay": "3",
+          "hidden": true,
+          "clue": "Input order is arbitrary."
+        },
+        {
+          "id": "t4",
+          "label": "Case 4",
+          "input": [
+            [
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          ],
+          "inputDisplay": "nums = [5,4,3,2,1]",
+          "expected": 0,
+          "expectedDisplay": "0",
+          "hidden": true,
+          "clue": "Include the lower boundary."
+        },
+        {
+          "id": "t5",
+          "label": "Case 5",
+          "input": [
+            [
+              2,
+              6,
+              3,
+              0,
+              4,
+              5
+            ]
+          ],
+          "inputDisplay": "nums = [2,6,3,0,4,5]",
+          "expected": 1,
+          "expectedDisplay": "1",
+          "hidden": true,
+          "clue": "Check gaps near zero."
         }
       ]
     }
