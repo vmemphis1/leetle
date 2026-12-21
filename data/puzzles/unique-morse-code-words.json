@@ -1,0 +1,147 @@
+{
+  "id": "unique-morse-code-words",
+  "slug": "unique-morse-code-words",
+  "number": 804,
+  "title": "Unique Morse Code Words",
+  "difficulty": "Easy",
+  "topic": "Hash Table",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "uniqueMorseRepresentations",
+  "pythonFunctionName": "unique_morse_representations",
+  "description": "International Morse Code maps every lowercase English letter to a sequence of dots and dashes. Given an array of strings `words`, transform each word into its Morse code concatenation and return the number of different unique transformations.",
+  "examples": [
+    {
+      "input": "words = [\"gin\",\"zen\",\"gig\",\"msg\"]",
+      "output": "2",
+      "explanation": "Transformations are: \"gin\" -> \"--...-.\", \"zen\" -> \"--...-.\", \"gig\" -> \"--...--.\", \"msg\" -> \"--...--.\". There are 2 unique transformations."
+    },
+    {
+      "input": "words = [\"a\"]",
+      "output": "1",
+      "explanation": "Only one word, so there is 1 unique transformation."
+    }
+  ],
+  "constraints": [
+    "1 <= words.length <= 100",
+    "1 <= words[i].length <= 12",
+    "words[i] consists of lowercase English letters."
+  ],
+  "hints": [
+    "Map each letter to its corresponding Morse code string.",
+    "Concatenate the characters for each word and store the unique results in a set."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function uniqueMorseRepresentations(words) {\n  // ...\n  \n}",
+    "typescript": "function uniqueMorseRepresentations(words: string[]): number {\n  // ...\n  return 0;\n}",
+    "python": "def unique_morse_representations(words: list[str]) -> int:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function uniqueMorseRepresentations(words) {\n  const MORSE = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"];\n  const set = new Set();\n  for (const word of words) {\n    let code = \"\";\n    for (let i = 0; i < word.length; i++) {\n      code += MORSE[word.charCodeAt(i) - 97];\n    }\n    set.add(code);\n  }\n  return set.size;\n}",
+    "typescript": "function uniqueMorseRepresentations(words: string[]): number {\n  const MORSE = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"];\n  const set = new Set<string>();\n  for (const word of words) {\n    let code = \"\";\n    for (let i = 0; i < word.length; i++) {\n      code += MORSE[word.charCodeAt(i) - 97];\n    }\n    set.add(code);\n  }\n  return set.size;\n}",
+    "python": "def unique_morse_representations(words: list[str]) -> int:\n    morse = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"]\n    seen = set()\n    for w in words:\n        seen.add(\"\".join(morse[ord(c) - 97] for c in w))\n    return len(seen)"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          "abc",
+          "def"
+        ]
+      ],
+      "inputDisplay": "words = [\"abc\", \"def\"]",
+      "expected": 2,
+      "expectedDisplay": "2",
+      "hidden": false,
+      "clue": "All unique letters mapping to different codes."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          "a",
+          "a",
+          "a"
+        ]
+      ],
+      "inputDisplay": "words = [\"a\", \"a\", \"a\"]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Identical words yield a single unique transformation."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        [
+          "z"
+        ]
+      ],
+      "inputDisplay": "words = [\"z\"]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "Single word at the end of the alphabet."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        [
+          "a",
+          "ab",
+          "abc"
+        ]
+      ],
+      "inputDisplay": "words = [\"a\", \"ab\", \"abc\"]",
+      "expected": 3,
+      "expectedDisplay": "3",
+      "hidden": true,
+      "clue": "Incremental extensions of the same prefix."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l",
+          "m",
+          "n",
+          "o",
+          "p",
+          "q",
+          "r",
+          "s",
+          "t",
+          "u",
+          "v",
+          "w",
+          "x",
+          "y",
+          "z"
+        ]
+      ],
+      "inputDisplay": "words = [\"a\", \"b\", ..., \"z\"]",
+      "expected": 26,
+      "expectedDisplay": "26",
+      "hidden": true,
+      "clue": "All 26 individual letters tested at once."
+    }
+  ]
+}

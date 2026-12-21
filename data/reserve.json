@@ -11,5 +11,6 @@
   "max-consecutive-ones",
   "find-the-duplicate-number",
   "number-of-1-bits",
-  "number-of-islands"
+  "number-of-islands",
+  "unique-morse-code-words"
 ]
