@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T00:06:08.169Z",
+  "updatedAt": "2026-12-22T00:06:15.202Z",
   "byDate": {
     "2026-12-15": {
       "id": "find-all-groups-of-farmland",
@@ -1064,6 +1064,118 @@
           "expectedDisplay": "1",
           "hidden": true,
           "clue": "Check gaps near zero."
+        }
+      ]
+    },
+    "2026-12-22": {
+      "id": "minimum-deletions-for-at-most-k-distinct-characters",
+      "slug": "minimum-deletions-for-at-most-k-distinct-characters",
+      "number": 3545,
+      "title": "Minimum Deletions for At Most K Distinct Characters",
+      "difficulty": "Easy",
+      "topic": "Greedy Sorting",
+      "parAttempts": 2,
+      "parSeconds": 180,
+      "functionName": "minDeletion",
+      "pythonFunctionName": "min_deletion",
+      "description": "Given a string `s` and an integer `k`, return the minimum number of character deletions required so that the resulting string contains at most `k` distinct characters. Deleting a character removes all of its occurrences from the string.",
+      "examples": [
+        {
+          "input": "s = \"abc\", k = 2",
+          "output": "1",
+          "explanation": "Remove all occurrences of 'c' to leave 2 distinct characters."
+        },
+        {
+          "input": "s = \"aabb\", k = 2",
+          "output": "0",
+          "explanation": "The string already has exactly 2 distinct characters."
+        }
+      ],
+      "constraints": [
+        "1 <= s.length <= 16",
+        "1 <= k <= 16",
+        "s consists only of lowercase English letters."
+      ],
+      "hints": [
+        "Count the frequency of each character present in the string.",
+        "To minimize deletions, keep the characters that appear most frequently and remove the least frequent ones first."
+      ],
+      "compareMode": "exact",
+      "starterCode": {
+        "javascript": "function minDeletion(s, k) {\n  // ...\n  \n}",
+        "typescript": "function minDeletion(s: string, k: number): number {\n  // ...\n  return 0;\n}",
+        "python": "def min_deletion(s: str, k: int) -> int:\n    # ...\n    pass\n"
+      },
+      "referenceSolution": {
+        "javascript": "function minDeletion(s, k) {\n  const counts = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift();\n  }\n  return deletions;\n}",
+        "typescript": "function minDeletion(s: string, k: number): number {\n  const counts: Record<string, number> = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift()!;\n  }\n  return deletions;\n}",
+        "python": "def min_deletion(s: str, k: int) -> int:\n    from collections import Counter\n    counts = Counter(s)\n    freqs = sorted(counts.values())\n    deletions = 0\n    while len(freqs) > k:\n        deletions += freqs.pop(0)\n    return deletions\n"
+      },
+      "tests": [
+        {
+          "id": "t1",
+          "label": "Case 1",
+          "input": [
+            "abcdef",
+            3
+          ],
+          "inputDisplay": "s = \"abcdef\", k = 3",
+          "expected": 3,
+          "expectedDisplay": "3",
+          "hidden": false,
+          "clue": "You need to reduce 6 distinct characters down to 3 by removing the smallest ones."
+        },
+        {
+          "id": "t2",
+          "label": "Case 2",
+          "input": [
+            "aaaaabbb",
+            1
+          ],
+          "inputDisplay": "s = \"aaaaabbb\", k = 1",
+          "expected": 3,
+          "expectedDisplay": "3",
+          "hidden": false,
+          "clue": "Keep the most frequent character and remove all occurrences of the other."
+        },
+        {
+          "id": "t3",
+          "label": "Edge Case",
+          "input": [
+            "z",
+            5
+          ],
+          "inputDisplay": "s = \"z\", k = 5",
+          "expected": 0,
+          "expectedDisplay": "0",
+          "hidden": true,
+          "clue": "If the number of distinct characters is already within k, no deletions are needed."
+        },
+        {
+          "id": "t4",
+          "label": "Tricky Case",
+          "input": [
+            "abacaba",
+            2
+          ],
+          "inputDisplay": "s = \"abacaba\", k = 2",
+          "expected": 1,
+          "expectedDisplay": "1",
+          "hidden": true,
+          "clue": "Consider which character appears least frequently."
+        },
+        {
+          "id": "t5",
+          "label": "Stress Test",
+          "input": [
+            "abcdefghijklmnop",
+            4
+          ],
+          "inputDisplay": "s = \"abcdefghijklmnop\", k = 4",
+          "expected": 12,
+          "expectedDisplay": "12",
+          "hidden": true,
+          "clue": "All 16 lowercase letters appear once; you can keep only 4."
         }
       ]
     }

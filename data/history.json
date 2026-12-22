@@ -5,5 +5,6 @@
   "2026-12-18": "kth-smallest-element-in-a-sorted-matrix",
   "2026-12-19": "contains-duplicate",
   "2026-12-20": "maximum-product-subarray",
-  "2026-12-21": "missing-number"
+  "2026-12-21": "missing-number",
+  "2026-12-22": "minimum-deletions-for-at-most-k-distinct-characters"
 }
