@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T00:06:15.202Z",
+  "updatedAt": "2026-12-23T00:06:28.619Z",
   "byDate": {
     "2026-12-15": {
       "id": "find-all-groups-of-farmland",
@@ -1176,6 +1176,131 @@
           "expectedDisplay": "12",
           "hidden": true,
           "clue": "All 16 lowercase letters appear once; you can keep only 4."
+        }
+      ]
+    },
+    "2026-12-23": {
+      "id": "jump-game",
+      "slug": "jump-game",
+      "number": 55,
+      "title": "Jump Game",
+      "difficulty": "Medium",
+      "topic": "Greedy",
+      "parAttempts": 3,
+      "parSeconds": 300,
+      "functionName": "canJump",
+      "pythonFunctionName": "can_jump",
+      "description": "Start at index 0. Each nums[i] is the maximum number of positions you can jump forward from i. Can you reach the final index?",
+      "examples": [
+        {
+          "input": "nums = [2,3,1,1,4]",
+          "output": "true"
+        },
+        {
+          "input": "nums = [3,2,1,0,4]",
+          "output": "false"
+        }
+      ],
+      "constraints": [
+        "1 <= nums.length <= 10000, 0 <= nums[i] <= 100000"
+      ],
+      "hints": [
+        "A jump can be shorter than its maximum.",
+        "Keep the farthest reachable index while scanning."
+      ],
+      "compareMode": "exact",
+      "starterCode": {
+        "javascript": "function canJump(nums) {\n  // Your code here\n}",
+        "typescript": "function canJump(nums: number[]): boolean {\n  // Your code here\n}",
+        "python": "def can_jump(nums):\n    pass\n"
+      },
+      "referenceSolution": {
+        "javascript": "function canJump(nums) {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
+        "typescript": "function canJump(nums: number[]): boolean {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
+        "python": "def can_jump(nums):\n    reach = 0\n    for i,x in enumerate(nums):\n        if i > reach: return False\n        reach = max(reach,i+x)\n    return True\n"
+      },
+      "tests": [
+        {
+          "id": "t1",
+          "label": "Case 1",
+          "input": [
+            [
+              0
+            ]
+          ],
+          "inputDisplay": "nums = [0]",
+          "expected": true,
+          "expectedDisplay": "true",
+          "hidden": false,
+          "clue": "You may already be there."
+        },
+        {
+          "id": "t2",
+          "label": "Case 2",
+          "input": [
+            [
+              0,
+              1
+            ]
+          ],
+          "inputDisplay": "nums = [0,1]",
+          "expected": false,
+          "expectedDisplay": "false",
+          "hidden": false,
+          "clue": "The first step matters."
+        },
+        {
+          "id": "t3",
+          "label": "Case 3",
+          "input": [
+            [
+              2,
+              0,
+              0
+            ]
+          ],
+          "inputDisplay": "nums = [2,0,0]",
+          "expected": true,
+          "expectedDisplay": "true",
+          "hidden": true,
+          "clue": "Landing on zero is allowed."
+        },
+        {
+          "id": "t4",
+          "label": "Case 4",
+          "input": [
+            [
+              1,
+              2,
+              0,
+              0,
+              1
+            ]
+          ],
+          "inputDisplay": "nums = [1,2,0,0,1]",
+          "expected": false,
+          "expectedDisplay": "false",
+          "hidden": true,
+          "clue": "Check the entire gap."
+        },
+        {
+          "id": "t5",
+          "label": "Case 5",
+          "input": [
+            [
+              2,
+              4,
+              0,
+              0,
+              0,
+              1
+            ]
+          ],
+          "inputDisplay": "nums = [2,4,0,0,0,1]",
+          "expected": true,
+          "expectedDisplay": "true",
+          "hidden": true,
+          "clue": "A shorter jump can be better."
         }
       ]
     }
