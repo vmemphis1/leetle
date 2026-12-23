@@ -370,6 +370,15 @@ export function getProgressStorageKey(mode: 'daily' | 'practice', idOrDate: stri
   return `${PROGRESS_PREFIX}${mode}:${idOrDate}`;
 }
 
+// A failed feed request can show a different puzzle on the same UTC date.
+// Keep the original date key for existing saves and isolate the other game.
+export function getDailyStorageId(date: string, puzzleId: string): string {
+  const existing = loadPuzzleProgress('daily', date);
+  return existing && existing.puzzleId !== puzzleId
+    ? `${date}_${puzzleId}`.slice(0, 96)
+    : date;
+}
+
 export function loadPuzzleProgress(
   mode: 'daily' | 'practice',
   idOrDate: string,
@@ -415,9 +424,7 @@ export function loadAllLocalProgress(): Array<{
       const mode = rest.slice(0, colonIdx);
       const idOrDate = rest.slice(colonIdx + 1);
       if ((mode !== 'daily' && mode !== 'practice') || !idOrDate) continue;
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as PuzzleProgress;
+      const parsed = loadPuzzleProgress(mode, idOrDate);
       if (parsed && typeof parsed.puzzleId === 'string') {
         entries.push({ mode, idOrDate, progress: parsed });
       }

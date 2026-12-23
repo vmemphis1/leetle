@@ -1,0 +1,55 @@
+import { isLanguage, type Language, type PuzzleProgress } from '../types';
+import { loadAllLocalProgress } from './gamification';
+
+export interface Submission {
+  language: Language;
+  code: string;
+  timestamp: number;
+  mode: PuzzleProgress['mode'];
+  attempts: number;
+}
+
+export function winningSubmission(progress: PuzzleProgress): Submission | null {
+  if (progress.status !== 'won') return null;
+  // Players can browse other language tabs after winning.
+  const last = progress.attempts.at(-1);
+  const language = last?.language ?? progress.language;
+  const code = progress.drafts[language];
+  if (!isLanguage(language) || typeof code !== 'string' || !code.trim()) return null;
+  return {
+    language,
+    code,
+    timestamp: last?.timestamp ?? progress.completedAt ?? progress.startedAt,
+    mode: progress.mode,
+    attempts: progress.attempts.length,
+  };
+}
+
+export function restoreWinningLanguage(progress: PuzzleProgress): PuzzleProgress {
+  const submission = winningSubmission(progress);
+  return submission ? { ...progress, language: submission.language } : progress;
+}
+
+// Each replay gets a fresh practice document. Completed games stay intact in
+// local storage and sync through the same Firestore path as the original run.
+export function newReplayKey(): string {
+  return `replay_${crypto.randomUUID()}`;
+}
+
+export function isReplayKey(key: string): boolean {
+  return key.startsWith('replay_');
+}
+
+export function loadLatestPractice(puzzleId: string) {
+  return loadAllLocalProgress()
+    .filter(entry => entry.mode === 'practice' && entry.progress.puzzleId === puzzleId)
+    .sort((a, b) => b.progress.startedAt - a.progress.startedAt)[0];
+}
+
+export function loadSubmissions(puzzleId: string): Submission[] {
+  return loadAllLocalProgress()
+    .filter(entry => entry.progress.puzzleId === puzzleId)
+    .map(entry => winningSubmission(entry.progress))
+    .filter(submission => submission !== null)
+    .sort((a, b) => b.timestamp - a.timestamp);
+}
