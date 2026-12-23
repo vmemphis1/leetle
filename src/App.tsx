@@ -32,11 +32,13 @@ import {
 } from './utils/gamification';
 import { launchConfetti } from './utils/confetti';
 import {
+  hasUnsavedChanges,
   isReplayKey,
   loadLatestPractice,
   loadSubmissions,
   newReplayKey,
   restoreWinningLanguage,
+  withSubmissionDraft,
   type Submission,
 } from './utils/submissions';
 import {
@@ -323,8 +325,8 @@ export function App() {
   }, [isRunning, progress.status]);
 
   const loadPuzzleView = useCallback(
-    (nextMode: 'daily' | 'practice', puzzle: Puzzle, replayLanguage?: Language) => {
-      const practice = nextMode === 'practice' && !replayLanguage ? loadLatestPractice(puzzle.id) : null;
+    (nextMode: 'daily' | 'practice', puzzle: Puzzle, replay?: { language: Language; code?: string }) => {
+      const practice = nextMode === 'practice' && !replay ? loadLatestPractice(puzzle.id) : null;
       const saved = nextMode === 'daily'
         ? loadPuzzleProgress('daily', getDailyStorageId(dailyInfo.dailyKey, puzzle.id))
         : practice?.progress;
@@ -334,16 +336,16 @@ export function App() {
           : createFreshProgress(
               puzzle,
               nextMode,
-              replayLanguage ?? getInitialLanguage(),
+              replay?.language ?? getInitialLanguage(),
               nextMode === 'daily' ? dailyInfo.dailyKey : undefined,
             );
 
       setMode(nextMode);
       if (nextMode === 'practice') {
-        setPracticeKey(replayLanguage ? newReplayKey() : practice?.idOrDate ?? puzzle.id);
+        setPracticeKey(replay ? newReplayKey() : practice?.idOrDate ?? puzzle.id);
       }
       setActivePuzzleId(puzzle.id);
-      setProgress(loaded);
+      setProgress(replay?.code !== undefined ? withSubmissionDraft(loaded, replay.language, replay.code) : loaded);
       setSelectedTestIdx(0);
       setLiveCompileError(null);
       setAnimatingRowIdx(null);
@@ -410,9 +412,28 @@ export function App() {
     setLiveCompileError(null);
   };
 
+  const handleLoadSubmission = (submission: Submission) => {
+    if (isRunning) return;
+    if (progress.status === 'playing') {
+      const target = LANGUAGE_LABELS[submission.language];
+      if (hasUnsavedChanges(activePuzzle, progress, submission.language, submissions)) {
+        if (!window.confirm(`Replace your unsaved ${target} changes with this submission?`)) return;
+      } else if (submission.language !== progress.language &&
+                 hasUnsavedChanges(activePuzzle, progress, progress.language, submissions)) {
+        const current = LANGUAGE_LABELS[progress.language];
+        if (!window.confirm(`Load this ${target} submission? Your unsaved ${current} changes will stay in the ${current} tab.`)) return;
+      }
+      setProgress(prev => withSubmissionDraft(prev, submission.language, submission.code));
+      setLiveCompileError(null);
+    } else {
+      loadPuzzleView('practice', activePuzzle, submission);
+    }
+    setSubmissionsOpen(false);
+  };
+
   const handleResetStarter = () => {
     if (progress.status === 'won') {
-      loadPuzzleView('practice', activePuzzle, progress.language);
+      loadPuzzleView('practice', activePuzzle, { language: progress.language });
       pushToast('New practice run. Your solution is saved in Submissions.');
       return;
     }
@@ -726,6 +747,7 @@ export function App() {
               <button
                 type="button"
                 className="btn btn--subtle"
+                disabled={isRunning}
                 onClick={() => setSubmissionsOpen(true)}
               >
                 <History size={15} aria-hidden="true" />
@@ -786,6 +808,7 @@ export function App() {
         onClose={() => setSubmissionsOpen(false)}
         puzzleTitle={activePuzzle.title}
         submissions={submissions}
+        onLoad={handleLoadSubmission}
       />
 
       <ArchiveModal

@@ -1541,7 +1541,30 @@
       overflow-wrap: anywhere;
     }
 
-    & details[open] .submission-chevron {
+    & .submission-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    & .submission-load {
+      flex: 1;
+      flex-wrap: wrap;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      text-align: start;
+    }
+
+    & .submission-action {
+      color: var(--accent-blue);
+    }
+
+    & .submission-load:hover .submission-action {
+      text-decoration: underline;
+    }
+
+    & [aria-expanded='true'] svg {
       transform: rotate(180deg);
     }
   }

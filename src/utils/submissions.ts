@@ -1,4 +1,5 @@
-import { isLanguage, type Language, type PuzzleProgress } from '../types';
+import { starterFor } from '../engine/compiled';
+import { isLanguage, type Language, type Puzzle, type PuzzleProgress } from '../types';
 import { loadAllLocalProgress } from './gamification';
 
 export interface Submission {
@@ -28,6 +29,26 @@ export function winningSubmission(progress: PuzzleProgress): Submission | null {
 export function restoreWinningLanguage(progress: PuzzleProgress): PuzzleProgress {
   const submission = winningSubmission(progress);
   return submission ? { ...progress, language: submission.language } : progress;
+}
+
+// Drafts autosave on every keystroke. Only starters and successful submissions
+// can be restored from the editor after a draft is replaced.
+export function hasUnsavedChanges(
+  puzzle: Puzzle,
+  progress: PuzzleProgress,
+  language: Language,
+  submissions: Submission[],
+): boolean {
+  const draft = progress.drafts[language];
+  if (progress.status !== 'playing' || draft === undefined || draft === starterFor(puzzle, language)) {
+    return false;
+  }
+  return !submissions.some(saved => saved.language === language && saved.code === draft);
+}
+
+export function withSubmissionDraft(progress: PuzzleProgress, language: Language, code: string): PuzzleProgress {
+  if (progress.status !== 'playing') return progress;
+  return { ...progress, language, drafts: { ...progress.drafts, [language]: code } };
 }
 
 // Each replay gets a fresh practice document. Completed games stay intact in

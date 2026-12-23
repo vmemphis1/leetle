@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PUZZLES } from '../data/puzzles';
 import type { PuzzleProgress } from '../types';
 import { parseFirestoreProgressId, toFirestoreProgressId } from '../lib/cloudSync';
 import { getDailyStorageId, loadPuzzleProgress, savePuzzleProgress } from '../utils/gamification';
 import {
+  hasUnsavedChanges,
   isReplayKey,
   loadLatestPractice,
   loadSubmissions,
   newReplayKey,
   restoreWinningLanguage,
+  withSubmissionDraft,
 } from '../utils/submissions';
 
 const won: PuzzleProgress = {
@@ -42,6 +45,37 @@ describe('successful submissions', () => {
     expect(loadSubmissions(won.puzzleId)).toEqual([{
       mode: 'practice', attempts: 1, language: 'javascript', timestamp: 200, code: '// my answer\n',
     }]);
+  });
+
+  it('loads a saved answer without changing attempts, other drafts or the original win', () => {
+    const active: PuzzleProgress = {
+      ...won, status: 'playing', completedAt: undefined, drafts: { python: '# work in progress' },
+    };
+    const code = '// earlier answer\n';
+    expect(withSubmissionDraft(active, 'javascript', code)).toEqual({
+      ...active, language: 'javascript', drafts: { python: '# work in progress', javascript: code },
+    });
+    expect(active.drafts.javascript).toBeUndefined();
+    expect(withSubmissionDraft(won, 'javascript', code)).toBe(won);
+    expect(won.drafts.javascript).toBe('// my answer\n');
+  });
+
+  it('protects edited drafts across languages, including a cleared editor', () => {
+    const puzzle = PUZZLES.find(p => p.id === won.puzzleId)!;
+    savePuzzleProgress('practice', won.puzzleId, won);
+    const saved = loadSubmissions(puzzle.id);
+    const active: PuzzleProgress = {
+      ...won, status: 'playing', completedAt: undefined,
+      drafts: { javascript: '// my answer\n', python: puzzle.starterCode.python },
+    };
+    expect(hasUnsavedChanges(puzzle, active, 'javascript', saved)).toBe(false);
+    expect(hasUnsavedChanges(puzzle, active, 'python', saved)).toBe(false);
+    expect(hasUnsavedChanges(puzzle, active, 'cpp', saved)).toBe(false);
+    active.drafts.javascript += '// editing';
+    active.drafts.python = '';
+    expect(hasUnsavedChanges(puzzle, active, 'javascript', saved)).toBe(true);
+    expect(hasUnsavedChanges(puzzle, active, 'python', saved)).toBe(true);
+    expect(hasUnsavedChanges(puzzle, won, 'python', saved)).toBe(false);
   });
 
   it('keeps daily and practice wins newest first across multiple resets', () => {
