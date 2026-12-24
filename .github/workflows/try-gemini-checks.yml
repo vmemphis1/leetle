@@ -72,19 +72,19 @@ jobs:
             'top-k-frequent-elements': { compareMode: 'unordered', source: `(nums, k) => { const count = new Map(); for (const x of nums) count.set(x, (count.get(x) || 0) + 1); return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => x); }` },
             'decode-string': { source: `(s) => { const stack = []; let cur = '', num = 0; for (const c of s) { if (c >= '0' && c <= '9') num = num * 10 + Number(c); else if (c === '[') { stack.push([cur, num]); cur = ''; num = 0; } else if (c === ']') { const [prev, k] = stack.pop(); cur = prev + cur.repeat(k); } else cur += c; } return cur; }` },
             'roman-to-integer': { source: `(s) => { const v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let total = 0; for (let i = 0; i < s.length; i++) total += v[s[i]] < (v[s[i + 1]] ?? 0) ? -v[s[i]] : v[s[i]]; return total; }` },
-            'evaluate-reverse-polish-notation': { source: `(tokens) => { const st = []; for (const t of tokens) { if ('+-*/'.includes(t)) { const b = st.pop(), a = st.pop(); st.push(t === '+' ? a + b : t === '-' ? a - b : t === '*' ? a * b : Math.trunc(a / b)); } else st.push(Number(t)); } return st[0]; }` },
-            'search-a-2d-matrix': { source: `(matrix, target) => { const n = matrix[0].length; let l = 0, r = matrix.length * n - 1; while (l <= r) { const m = (l + r) >> 1; const x = matrix[Math.floor(m / n)][m % n]; if (x === target) return true; if (x < target) l = m + 1; else r = m - 1; } return false; }` },
-            'median-of-two-sorted-arrays': { compareMode: 'float', source: `(a, b) => { if (a.length > b.length) [a, b] = [b, a]; const half = (a.length + b.length + 1) >> 1; let l = 0, r = a.length; while (l <= r) { const i = (l + r) >> 1, j = half - i; const aL = a[i - 1] ?? -Infinity, aR = a[i] ?? Infinity, bL = b[j - 1] ?? -Infinity, bR = b[j] ?? Infinity; if (aL <= bR && bL <= aR) return (a.length + b.length) % 2 ? Math.max(aL, bL) : (Math.max(aL, bL) + Math.min(aR, bR)) / 2; if (aL > bR) r = i - 1; else l = i + 1; } }` },
-            'peak-index-in-a-mountain-array': { source: `(arr) => { let l = 0, r = arr.length - 1; while (l < r) { const m = (l + r) >> 1; if (arr[m] < arr[m + 1]) l = m + 1; else r = m; } return l; }` },
             'find-the-difference': { source: `(s, t) => { let x = 0; for (const c of s + t) x ^= c.charCodeAt(0); return String.fromCharCode(x); }` },
             'destination-city': { source: `(paths) => { const from = new Set(paths.map(([a]) => a)); return paths.find(([, b]) => !from.has(b))[1]; }` },
             'basic-calculator-ii': { source: `(s) => { const st = []; let num = 0, op = '+'; for (let i = 0; i <= s.length; i++) { const c = s[i]; if (c >= '0' && c <= '9') { num = num * 10 + Number(c); continue; } if (c === ' ') continue; if (op === '+') st.push(num); else if (op === '-') st.push(-num); else if (op === '*') st.push(st.pop() * num); else st.push(Math.trunc(st.pop() / num)); op = c; num = 0; } return st.reduce((a, b) => a + b, 0); }` },
-            'multiply-strings': { source: `(num1, num2) => { if (num1 === '0' || num2 === '0') return '0'; const out = Array(num1.length + num2.length).fill(0); for (let i = num1.length - 1; i >= 0; i--) for (let j = num2.length - 1; j >= 0; j--) { const x = Number(num1[i]) * Number(num2[j]) + out[i + j + 1]; out[i + j + 1] = x % 10; out[i + j] += Math.floor(x / 10); } if (out[0] === 0) out.shift(); return out.join(''); }` },
             'compare-version-numbers': { source: `(version1, version2) => { const a = version1.split('.').map(Number), b = version2.split('.').map(Number); for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? 0, y = b[i] ?? 0; if (x !== y) return x < y ? -1 : 1; } return 0; }` },
             'minimum-height-trees': { compareMode: 'unordered', source: `(n, edges) => { if (n === 1) return [0]; const next = Array.from({ length: n }, () => new Set()); for (const [a, b] of edges) { next[a].add(b); next[b].add(a); } let leaves = next.flatMap((s, i) => (s.size === 1 ? [i] : [])); let left = n; while (left > 2) { left -= leaves.length; const more = []; for (const x of leaves) for (const y of next[x]) { next[y].delete(x); if (next[y].size === 1) more.push(y); } leaves = more; } return leaves; }` },
             'course-schedule-ii': { tests: [[2, [[1, 0]]], [1, []], [3, [[1, 0], [2, 1]]], [2, [[0, 1], [1, 0]]], [4, [[1, 0], [2, 1], [3, 2]]]], source: `(numCourses, prerequisites) => { const next = Array.from({ length: numCourses }, () => []), need = Array(numCourses).fill(0); for (const [a, b] of prerequisites) { next[b].push(a); need[a]++; } const order = need.flatMap((x, i) => (x === 0 ? [i] : [])); for (const x of order) for (const y of next[x]) if (--need[y] === 0) order.push(y); return order.length === numCourses ? order : []; }` },
-            'find-the-prefix-common-array-of-two-arrays': { source: `(A, B) => { const seen = new Set(); let common = 0; return A.map((a, i) => { for (const x of [a, B[i]]) { if (seen.has(x)) common++; else seen.add(x); } return common; }); }` },
-            'simplify-path': { source: `(path) => { const out = []; for (const part of path.split('/')) { if (part === '..') out.pop(); else if (part && part !== '.') out.push(part); } return '/' + out.join('/'); }` },
+            // Never tried before.
+            'next-greater-element-i': { source: `(nums1, nums2) => { const next = new Map(), st = []; for (const x of nums2) { while (st.length && st[st.length - 1] < x) next.set(st.pop(), x); st.push(x); } return nums1.map((x) => next.get(x) ?? -1); }` },
+            'is-graph-bipartite': { source: `(graph) => { const color = Array(graph.length).fill(0); for (let s = 0; s < graph.length; s++) { if (color[s]) continue; color[s] = 1; const todo = [s]; while (todo.length) { const x = todo.pop(); for (const y of graph[x]) { if (color[y] === color[x]) return false; if (!color[y]) { color[y] = -color[x]; todo.push(y); } } } } return true; }` },
+            'can-place-flowers': { source: `(flowerbed, n) => { let count = 0; const bed = [...flowerbed]; for (let i = 0; i < bed.length; i++) if (!bed[i] && !bed[i - 1] && !bed[i + 1]) { bed[i] = 1; count++; } return count >= n; }` },
+            'largest-number-at-least-twice-of-others': { source: `(nums) => { let first = -1, second = -1, at = -1; nums.forEach((x, i) => { if (x > first) { second = first; first = x; at = i; } else if (x > second) second = x; }); return first >= 2 * second ? at : -1; }` },
+            'unique-email-addresses': { source: `(emails) => new Set(emails.map((email) => { const [local, domain] = email.split('@'); return local.split('+')[0].split('.').join('') + '@' + domain; })).size` },
+            'array-nesting': { source: `(nums) => { let best = 0; const seen = Array(nums.length).fill(false); for (let i = 0; i < nums.length; i++) { let size = 0; for (let x = i; !seen[x]; x = nums[x]) { seen[x] = true; size++; } best = Math.max(best, size); } return best; }` },
           };
           /** The same solution with one mistake that its tests miss. */
           const slip = (slug, from, to) => {
@@ -92,8 +92,13 @@ jobs:
             return { ...right[slug], slug, faulty: true, source: right[slug].source.replace(from, to) };
           };
           export const cases = [
-            ...Object.entries(right).map(([slug, solution]) => ({ slug, ...solution })),
+            ...Object.entries(right).filter(([slug]) => slug !== 'compare-version-numbers').map(([slug, solution]) => ({ slug, ...solution })),
             { slug: 'find-all-groups-of-farmland', stored: [] },
+            { slug: 'find-the-duplicate-number', stored: [] },
+            { slug: 'kth-smallest-element-in-a-sorted-matrix', stored: [] },
+            { slug: 'single-number', stored: [] },
+            { slug: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element', stored: [] },
+            { slug: 'longest-arithmetic-sequence-after-changing-at-most-one-element', stored: [] },
             // Rounds negative results down, although the statement says towards zero.
             slip('basic-calculator-ii', 'Math.trunc', 'Math.floor'),
             // Ignores the numbers that only the longer version has.
