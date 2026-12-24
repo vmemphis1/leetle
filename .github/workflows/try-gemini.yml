@@ -1,0 +1,98 @@
+# Temporary. Tries the Gemini step with the real service, publishes nothing, and is removed after one run.
+name: Try Gemini
+
+on:
+  push:
+    branches: [claude/confident-fermi-p2rpfn]
+    paths: [.github/workflows/try-gemini.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  finish:
+    name: Finish known puzzles (${{ matrix.part }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            puzzles: find-all-groups-of-farmland validate-ip-address kth-smallest-element-in-a-sorted-matrix unique-morse-code-words
+          - part: 2
+            puzzles: number-of-islands largest-rectangle-in-histogram longest-arithmetic-sequence-after-changing-at-most-one-element minimum-deletions-for-at-most-k-distinct-characters
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Let Gemini finish each puzzle and play the result
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PUZZLES: ${{ matrix.puzzles }}
+        run: |
+          cat > "$RUNNER_TEMP/trial.mjs" <<'EOF'
+          import { readFileSync } from 'node:fs';
+          const { finishPuzzle } = await import(`${process.cwd()}/scripts/fetch-daily-leetcode.mjs`);
+          const { openGame } = await import(`${process.cwd()}/scripts/play-puzzle.mjs`);
+          const game = openGame();
+          for (const slug of process.env.PUZZLES.split(' ')) {
+            const puzzle = JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
+            const { javascript, typescript, python } = puzzle.referenceSolution;
+            const unfinished = { ...puzzle, referenceSolution: { javascript, typescript, python } };
+            delete unfinished.explanation;
+            const answers = [];
+            const start = Date.now();
+            let result = 'PASS';
+            try {
+              await finishPuzzle(unfinished, async ({ referenceSolution: { c, cpp, java }, explanation, ...rest }) => {
+                const candidate = { ...rest, referenceSolution: { javascript, typescript, python, c, cpp, java }, explanation };
+                const errors = await game.play(candidate);
+                if (c || cpp || java || explanation) answers.push({ c, cpp, java, explanation, errors });
+                return errors;
+              });
+            } catch (error) {
+              result = `FAIL ${error.name}: ${error.message}`;
+            }
+            const seconds = Math.round((Date.now() - start) / 1000);
+            console.log(`TRIAL ${slug}: ${result} (${answers.length} answers, ${seconds}s)`);
+            console.log(`TRIAL_JSON ${JSON.stringify({ slug, result, seconds, answers })}`);
+          }
+          await game.close();
+          EOF
+          node --no-warnings "$RUNNER_TEMP/trial.mjs"
+
+  create:
+    name: Make new puzzles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Make each puzzle from scratch without publishing it
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PUZZLES: daily-temperatures decode-string summary-ranges
+        run: |
+          for slug in $PUZZLES; do
+            if node --no-warnings scripts/fetch-daily-leetcode.mjs --slug "$slug" --date 2031-01-01 --force; then
+              echo "TRIAL $slug: PASS"
+              node -p "'TRIAL_JSON ' + JSON.stringify(JSON.parse(fs.readFileSync('data/puzzles/$slug.json', 'utf8')))"
+            else
+              echo "TRIAL $slug: FAIL"
+            fi
+          done
