@@ -1,0 +1,129 @@
+# Temporary. Tries the new puzzle checks with the real Gemini service, publishes nothing, and is removed afterwards.
+name: Try the new checks with Gemini
+
+on:
+  push:
+    branches: [claude/vigilant-carson-qo6yma]
+    paths: [.github/workflows/try-gemini-checks.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Try ${{ matrix.puzzles }} puzzles
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        puzzles: [stored, new]
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Write the trial
+        run: |
+          # The same pipeline, with a few more of its functions made available.
+          cp scripts/fetch-daily-leetcode.mjs scripts/trial-pipeline.mjs
+          echo 'export { checkCompatibility, fetchFallbackCandidateSlugs, fetchQuestionBySlug, loadStaticBuiltInSlugs };' >> scripts/trial-pipeline.mjs
+          cat > scripts/trial-record.mjs <<'EOF'
+          // Prints every Gemini reply and leaves at least 8 seconds between requests.
+          const send = globalThis.fetch;
+          let next = 0;
+          globalThis.fetch = async (url, options) => {
+            if (!String(url).includes('generativelanguage')) return send(url, options);
+            await new Promise((done) => setTimeout(done, Math.max(0, next - Date.now())));
+            const start = Date.now();
+            next = start + 8000;
+            const response = await send(url, options);
+            const reply = await response.clone().json().catch(() => ({}));
+            const [candidate] = reply.candidates ?? [];
+            const text = (candidate?.content?.parts ?? []).filter((part) => !part.thought).map((part) => part.text).join('');
+            const kind = options.body.includes('Write a brute-force') ? 'solver' : options.body.includes('Finish a coding puzzle') ? 'finish' : 'puzzle';
+            console.log(`TRIAL_REPLY ${JSON.stringify({
+              slug: globalThis.trialSlug,
+              kind,
+              retry: options.body.includes('YOUR PREVIOUS ANSWER') || options.body.includes('PREVIOUS GENERATION FAILED'),
+              status: response.status,
+              seconds: (Date.now() - start) / 1000,
+              finish: candidate?.finishReason,
+              usage: reply.usageMetadata,
+              error: reply.error?.message?.slice(0, 900),
+              text: kind === 'finish' ? undefined : text,
+            })}`);
+            return response;
+          };
+          EOF
+          cat > scripts/trial.mjs <<'EOF'
+          import './trial-record.mjs';
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { checkCompatibility, fetchFallbackCandidateSlugs, fetchQuestionBySlug, loadStaticBuiltInSlugs, synthesizeAndVerify } from './trial-pipeline.mjs';
+
+          const stored = readdirSync('data/puzzles').map((file) => file.replace('.json', ''));
+          const results = {};
+
+          // Returns false for a problem that the game does not support.
+          async function tryPuzzle(slug, attempts, deps) {
+            globalThis.trialSlug = slug;
+            const start = Date.now();
+            let result;
+            let meta;
+            try {
+              const question = await fetchQuestionBySlug(slug);
+              const compat = checkCompatibility(question);
+              if (!compat.ok) {
+                console.log(`TRIAL ${slug}: SKIP ${compat.reason}`);
+                return false;
+              }
+              meta = compat.meta;
+              result = await synthesizeAndVerify(question, meta, attempts, deps);
+            } catch (error) {
+              result = { ok: false, error: `${error.name}: ${error.message}` };
+            }
+            results[slug] = result.ok ? 'PASS' : 'FAIL';
+            console.log(`TRIAL ${slug}: ${results[slug]} (${Math.round((Date.now() - start) / 1000)}s)`);
+            console.log(`TRIAL_RESULT ${JSON.stringify({ slug, meta, ...result })}`);
+            return true;
+          }
+
+          if (process.argv[2] === 'stored') {
+            for (const slug of stored) {
+              const puzzle = JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
+              await tryPuzzle(slug, 1, { generatePuzzle: async () => puzzle });
+            }
+          } else {
+            // Always true, eight valid inputs, any order twice, several right answers, decimals, yes or no.
+            for (const slug of ['stone-game', 'generate-parentheses', 'combination-sum', 'longest-palindromic-substring', 'maximum-average-subarray-i', 'is-subsequence']) {
+              await tryPuzzle(slug, 2);
+            }
+            // The way the nightly refill picks its candidates.
+            const excluded = new Set([...stored, ...loadStaticBuiltInSlugs(), ...Object.keys(results)]);
+            for (let page = 0; page < 4; page++) {
+              const slugs = await fetchFallbackCandidateSlugs('2031-01-01', excluded, page, { Easy: 1, Medium: 1, Hard: 1 });
+              let tried = 0;
+              for (const slug of slugs) {
+                if (tried === 2) break;
+                if (await tryPuzzle(slug, 2)) tried++;
+              }
+            }
+          }
+          console.log(`TRIAL SUMMARY ${JSON.stringify(results)}`);
+          EOF
+      - name: Try the checks
+        run: node --no-warnings scripts/trial.mjs ${{ matrix.puzzles }}
+      - name: Run the complete daily command without publishing
+        if: matrix.puzzles == 'new'
+        run: |
+          node --no-warnings --import ./scripts/trial-record.mjs scripts/fetch-daily-leetcode.mjs --slug asteroid-collision --date 2031-01-01 --force
+          node -p "'TRIAL_DAILY ' + JSON.stringify(JSON.parse(fs.readFileSync('data/puzzles/asteroid-collision.json', 'utf8')))"
