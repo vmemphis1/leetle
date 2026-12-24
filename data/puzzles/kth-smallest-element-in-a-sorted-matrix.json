@@ -42,7 +42,27 @@
   "referenceSolution": {
     "javascript": "function kthSmallest(matrix, k) {\n  const n = matrix.length;\n  let low = matrix[0][0], high = matrix[n - 1][n - 1];\n  while (low < high) {\n    let mid = low + Math.floor((high - low) / 2);\n    let count = 0, j = n - 1;\n    for (let i = 0; i < n; i++) {\n      while (j >= 0 && matrix[i][j] > mid) j--;\n      count += (j + 1);\n    }\n    if (count < k) low = mid + 1;\n    else high = mid;\n  }\n  return low;\n}",
     "typescript": "function kthSmallest(matrix: number[][], k: number): number {\n  const n = matrix.length;\n  let low = matrix[0][0], high = matrix[n - 1][n - 1];\n  while (low < high) {\n    let mid = low + Math.floor((high - low) / 2);\n    let count = 0, j = n - 1;\n    for (let i = 0; i < n; i++) {\n      while (j >= 0 && matrix[i][j] > mid) j--;\n      count += (j + 1);\n    }\n    if (count < k) low = mid + 1;\n    else high = mid;\n  }\n  return low;\n}",
-    "python": "def kth_smallest(matrix: list[list[int]], k: int) -> int:\n    n = len(matrix)\n    low, high = matrix[0][0], matrix[n - 1][n - 1]\n    while low < high:\n        mid = low + (high - low) // 2\n        count, j = 0, n - 1\n        for i in range(n):\n            while j >= 0 and matrix[i][j] > mid:\n                j -= 1\n            count += (j + 1)\n        if count < k:\n            low = mid + 1\n        else:\n            high = mid\n    return low"
+    "python": "def kth_smallest(matrix: list[list[int]], k: int) -> int:\n    n = len(matrix)\n    low, high = matrix[0][0], matrix[n - 1][n - 1]\n    while low < high:\n        mid = low + (high - low) // 2\n        count, j = 0, n - 1\n        for i in range(n):\n            while j >= 0 and matrix[i][j] > mid:\n                j -= 1\n            count += (j + 1)\n        if count < k:\n            low = mid + 1\n        else:\n            high = mid\n    return low",
+    "c": "int kthSmallest(int** matrix, int matrixSize, int* matrixColSize, int k) {\n    int n = matrixSize;\n    int low = matrix[0][0];\n    int high = matrix[n - 1][n - 1];\n    while (low < high) {\n        int mid = low + (high - low) / 2;\n        int count = 0;\n        int j = n - 1;\n        for (int i = 0; i < n; i++) {\n            while (j >= 0 && matrix[i][j] > mid) j--;\n            count += j + 1;\n        }\n        if (count < k) low = mid + 1;\n        else high = mid;\n    }\n    return low;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int kthSmallest(vector<vector<int>>& matrix, int k) {\n        int n = matrix.size();\n        int low = matrix[0][0];\n        int high = matrix[n - 1][n - 1];\n        while (low < high) {\n            int mid = low + (high - low) / 2;\n            int count = 0;\n            int j = n - 1;\n            for (int i = 0; i < n; i++) {\n                while (j >= 0 && matrix[i][j] > mid) j--;\n                count += j + 1;\n            }\n            if (count < k) low = mid + 1;\n            else high = mid;\n        }\n        return low;\n    }\n};",
+    "java": "class Solution {\n    public int kthSmallest(int[][] matrix, int k) {\n        int n = matrix.length;\n        int low = matrix[0][0];\n        int high = matrix[n - 1][n - 1];\n        while (low < high) {\n            int mid = low + (high - low) / 2;\n            int count = 0;\n            int j = n - 1;\n            for (int i = 0; i < n; i++) {\n                while (j >= 0 && matrix[i][j] > mid) j--;\n                count += j + 1;\n            }\n            if (count < k) low = mid + 1;\n            else high = mid;\n        }\n        return low;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Binary search on the value",
+    "steps": [
+      "The smallest number is in the top left and the largest is in the bottom right. Binary search the values between them.",
+      "For each middle value, count how many numbers in the matrix are not larger than it.",
+      "The rows and columns are sorted, so one walk is enough to count them. Start at the end of the first row and only ever move left or down.",
+      "If the count is less than `k`, the answer must be larger. Otherwise the answer is this value or a smaller one. The search ends on the exact number."
+    ],
+    "time": {
+      "order": "O(n log r)",
+      "reason": "Each count takes at most `2n` moves. The search halves `r` each time, where `r` is the gap between the smallest and the largest number."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only a few values and counters are stored."
+    }
   },
   "tests": [
     {

@@ -12,7 +12,10 @@
 ![Leetle gameplay in dark mode showing the 6x5 Wordle tile grid, illustrative examples, JavaScript editor, and unlocked clue](docs/screenshots/gameplay-dark.png)
 
 ### Victory Summary, XP Breakdown & Badges
-![Leetle victory modal showing 2/6 tile summary, XP breakdown, Loop Runner rank progress, Speed Demon badge, and Share Result button](docs/screenshots/victory-modal.png)
+![Leetle victory modal showing 2/6 tile summary, XP breakdown, Loop Runner rank progress, two new badges, and Share Result button](docs/screenshots/victory-modal.png)
+
+### Algorithm Explanation & Complexity Analysis
+![Leetle results explaining the hash map solution to Two Sum in four steps, with its time and space complexity](docs/screenshots/explanation.png)
 
 ### Light Mode — Live Daily LeetCode Challenge & Python 3 WASM
 ![Leetle live daily puzzle in light mode with all 5 hidden test cases locked and Python 3 WebAssembly ready](docs/screenshots/daily-light-python.png)
@@ -28,6 +31,7 @@
   - **Yellow (`~`):** Near miss — off-by-one, wrong order, wrong sign, case/whitespace match, or partial overlap.
   - **Gray (`✕`):** Wrong answer or runtime error. *(Syntax errors shake the active row without spending an attempt.)*
 - **Fog-of-War Deduction:** Your 1st miss on a test unlocks a diagnostic clue + your output; a 2nd miss unlocks the exact input and expected output.
+- **Post-Game Explanation:** The results explain the algorithm step by step, give its time and space complexity, and include a verified solution in the language you played. After a lost practice puzzle the explanation stays closed, so a retry is not spoiled.
 
 ## Key Features
 
@@ -37,7 +41,7 @@
   - **Python 3** runs full CPython via lazy-loaded **Pyodide WebAssembly** in a dedicated Web Worker (`collections`, `heapq`, `bisect`, `itertools`, `math`, `re`, and captured `print()`).
   - **C and C++** use Clang WebAssembly. C starters include array lengths and output-size pointers. C++ starters use STL vectors and a Solution class.
   - **Java** uses javac and TeaVM in a Web Worker and requires a browser with WasmGC. Use the provided Solution class and Java arrays.
-  - Compilers load on first submission from this site (about 28 MB for Clang and 8 MB for Java). The harness supplies main and runs all five calls. Results show the verified Python solution for C, C++ and Java.
+  - Compilers load on first submission from this site (about 28 MB for Clang and 8 MB for Java). The harness supplies main and runs all five calls.
 - **Gamified & Replayable:**
   - **Daily Mode + Practice Archive:** Auto-synced daily LeetCode challenge plus a curated archive of Easy, Medium, and Hard problems with a *Surprise Me* picker.
   - **Progression:** Daily streaks, XP breakdowns (base, efficiency, speed, no-hint bonus, streak multiplier), 7 Coder Ranks (`Script Kid` → `Algo Grandmaster`), 17 unlockable badges, attempt-distribution chart, and spoiler-free emoji share cards.
@@ -45,8 +49,10 @@
   - Instant guest play via `localStorage`, or optional one-click **Google Sign-In** backed by **Cloud Firestore Standard Edition** with strict owner-only security rules (`firestore.rules`) and conflict-free merging of guest & cloud progress.
 - **Automated Daily LeetCode Pipeline:**
   - Triggered once daily at `00:05 UTC` via GitHub Actions (`workflow_dispatch`).
-  - Looks up the official daily by slug in the persistent cache. New puzzles must pass five tests in JavaScript, TypeScript and Python, then agree with an independent Python solver. Cached puzzles rerun all three reference solutions locally.
+  - Looks up the official daily by slug in the persistent cache. A new puzzle must pass five tests in JavaScript, TypeScript and Python, then agree with an independent Python solver.
+  - Every puzzle, new or cached, is then played in the real game before it is published. The sync builds the site, opens it in Chrome and submits a solution in all six languages. The C, C++ and Java solutions and the explanation are written at this step, and a rejected answer is corrected up to two times.
   - If LeetCode or Gemini is unavailable, the problem is unsupported, or verification fails, the sync publishes the next verified reserve puzzle. If the queue is empty, the sync can still try a live alternative. A published date stays fixed unless explicitly overwritten.
+  - When a language fails twice, a known good puzzle is played in it as well. If the good puzzle also fails, the fault is in the game or the machine. Nothing is published while that lasts. The reserve stays as it is and the site shows a built-in puzzle.
   - A separate workflow runs at 06:17 UTC and on manual dispatch. It fills up to 5 Easy, 7 Medium and 2 Hard slots, skips previously used slugs and preserves verified additions if a later request fails.
 
 ---
@@ -56,7 +62,7 @@
 - **Frontend:** React 19, TypeScript, Vite 6, CodeMirror 6, modern CSS (`light-dark()`, native `<dialog>`, Popover API)
 - **In-Browser Execution:** Web Workers, Sucrase (TypeScript), Pyodide WASM (Python 3), Clang WASM (C/C++), javac and TeaVM (Java)
 - **Hosting & Sync (100% Free Firebase Spark Plan):** Firebase Hosting, Firebase Authentication (Google), Cloud Firestore (Standard Edition)
-- **Automation & Testing:** Vitest (automated 3-language puzzle verification), GitHub Actions
+- **Automation & Testing:** Vitest, Playwright and Chrome (six-language puzzle verification), GitHub Actions
 
 ---
 
@@ -73,6 +79,17 @@ Executes every built-in and daily-synced puzzle across **JavaScript**, **TypeScr
 ```bash
 npm test
 ```
+
+### Play Every Puzzle in Six Languages
+Builds the real site, opens it in Chrome and submits the reference solution for every built-in, published and reserve puzzle in JavaScript, TypeScript, Python, C, C++ and Java. Pull requests run this check too. It takes about 10 seconds per puzzle:
+
+```bash
+npm run verify:puzzles
+# Or choose puzzles by slug:
+npm run verify:puzzles -- two-sum jump-game
+```
+
+This check, the daily sync and the reserve refill need Node.js 22.18 or newer and Google Chrome. Set `CHROME_PATH` to use another Chromium browser.
 
 ### Build & Deploy to Firebase Hosting
 

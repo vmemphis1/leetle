@@ -1,7 +1,7 @@
-import { Fragment } from 'react';
 import { Clock, Lightbulb } from 'lucide-react';
 import type { AttemptRecord, Puzzle } from '../types';
 import { formatDuration } from '../utils/daily';
+import { InlineCode } from './InlineCode';
 import { WordleGrid } from './WordleGrid';
 
 interface ProblemPanelProps {
@@ -16,16 +16,6 @@ interface ProblemPanelProps {
   onSelectTest: (index: number) => void;
   onUnlockHint: () => void;
   onOpenResults: () => void;
-}
-
-function renderInlineCode(text: string) {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return <code key={idx}>{part.slice(1, -1)}</code>;
-    }
-    return <Fragment key={idx}>{part}</Fragment>;
-  });
 }
 
 export function ProblemPanel({
@@ -82,7 +72,9 @@ export function ProblemPanel({
       />
 
       <div className="problem-brief">
-        <p className="problem-description">{renderInlineCode(puzzle.description)}</p>
+        <p className="problem-description">
+          <InlineCode text={puzzle.description} />
+        </p>
 
         {puzzle.examples && puzzle.examples.length > 0 && (
           <div className="prompt-examples" aria-label="Examples">

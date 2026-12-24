@@ -38,7 +38,27 @@
   "referenceSolution": {
     "javascript": "function bulbSwitch(n) {\n  return Math.floor(Math.sqrt(n));\n}",
     "typescript": "function bulbSwitch(n: number): number {\n  return Math.floor(Math.sqrt(n));\n}",
-    "python": "import math\ndef bulb_switch(n: int) -> int:\n    return int(math.isqrt(n))\n"
+    "python": "import math\ndef bulb_switch(n: int) -> int:\n    return int(math.isqrt(n))\n",
+    "c": "#include <math.h>\n\nint bulbSwitch(int n) {\n    return (int)sqrt(n);\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int bulbSwitch(int n) {\n        return (int)sqrt(n);\n    }\n};",
+    "java": "class Solution {\n    public int bulbSwitch(int n) {\n        return (int) Math.sqrt(n);\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Count the perfect squares",
+    "steps": [
+      "Bulb `i` is switched once for every number that divides `i`. It ends up on only if it has an odd number of divisors.",
+      "Divisors come in pairs. For `12` they are 1 and 12, 2 and 6, 3 and 4. That is why most numbers have an even count.",
+      "A perfect square has one divisor that pairs with itself. For `9` that divisor is 3. This makes the count odd, so only bulbs at perfect squares stay on.",
+      "The number of perfect squares up to `n` is the square root of `n` rounded down."
+    ],
+    "time": {
+      "order": "O(1)",
+      "reason": "It takes one square root, however large `n` is."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Nothing is stored apart from the answer."
+    }
   },
   "tests": [
     {

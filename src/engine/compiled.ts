@@ -139,9 +139,9 @@ export function buildProgram(puzzle: Puzzle, lang: CompiledLanguage, code: strin
       writer(lang, result) + start + '("\\n");\n}';
   });
   const main = java ? 'public class Main { public static void main(String[] args) {'
-    : lang === 'cpp' ? 'int main(){ cout << setprecision(17);' : 'int main(void){';
+    : lang === 'cpp' ? 'using namespace std;\nint main(){ cout << setprecision(17);' : 'int main(void){';
   // Keep compiler diagnostics aligned with the editable starter.
-  const preamble = lang === 'cpp' ? headers.cpp + '\n#line 1\n' : '';
+  const preamble = java ? '' : headers[lang] + '\n#line 1\n';
   return preamble + code + '\n' + main + '\n' + cases.join('\n') + (java ? '\n}}' : '\nreturn 0;}');
 }
 

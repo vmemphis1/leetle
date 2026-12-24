@@ -10,6 +10,7 @@ import {
   MAX_ATTEMPTS,
 } from '../utils/gamification';
 import { BadgeIcon, RankIcon } from './BadgeIcon';
+import { ExplanationPanel } from './ExplanationPanel';
 import { ModalDialog } from './ModalDialog';
 
 interface ResultsModalProps {
@@ -51,7 +52,7 @@ export function ResultsModal({
 
   const won = progress.status === 'won';
   const lang = progress.attempts.at(-1)?.language ?? progress.language;
-  const referenceLang = lang === 'java' || lang === 'cpp' || lang === 'c' ? 'python' : lang;
+  const referenceLang = puzzle.referenceSolution[lang] ? lang : 'python';
   const { current: rank, next: nextRank, progressPct } = getRankForXp(stats.xp);
   const shareText = buildShareText(puzzle, progress, dailyNumber);
 
@@ -204,14 +205,26 @@ export function ResultsModal({
           )}
         </div>
 
-        <details className="disclosure">
-          <summary className="disclosure__summary">
-            View Reference Solution ({LANGUAGE_LABELS[referenceLang]})
-          </summary>
-          <pre className="solution-pre" tabIndex={0} role="region" aria-label="Optimal reference solution">
-            <code>{puzzle.referenceSolution[referenceLang]}</code>
-          </pre>
-        </details>
+        {/* Rendered only while open, so a section left open never spoils the next puzzle. */}
+        {open && (
+          <>
+            {puzzle.explanation && (
+              // A lost practice puzzle can be retried, so its explanation starts closed.
+              <details className="disclosure" open={won || progress.mode === 'daily'}>
+                <summary className="disclosure__summary">How It Works</summary>
+                <ExplanationPanel explanation={puzzle.explanation} />
+              </details>
+            )}
+            <details className="disclosure">
+              <summary className="disclosure__summary">
+                View Reference Solution ({LANGUAGE_LABELS[referenceLang]})
+              </summary>
+              <pre className="solution-pre" tabIndex={0} role="region" aria-label="Optimal reference solution">
+                <code>{puzzle.referenceSolution[referenceLang]}</code>
+              </pre>
+            </details>
+          </>
+        )}
       </div>
     </ModalDialog>
   );

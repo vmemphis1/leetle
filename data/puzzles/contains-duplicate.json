@@ -36,7 +36,26 @@
   "referenceSolution": {
     "javascript": "function containsDuplicate(nums) {\n  return new Set(nums).size < nums.length;\n}",
     "typescript": "function containsDuplicate(nums: number[]): boolean {\n  return new Set(nums).size < nums.length;\n}",
-    "python": "def contains_duplicate(nums):\n    return len(set(nums)) < len(nums)\n"
+    "python": "def contains_duplicate(nums):\n    return len(set(nums)) < len(nums)\n",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n\nbool containsDuplicate(int* nums, int numsSize) {\n    // A small hash set. Each slot stores an index into nums, or -1 when empty.\n    int size = 2 * numsSize + 1;\n    int* table = malloc(size * sizeof(int));\n    memset(table, -1, size * sizeof(int));\n    bool found = false;\n    for (int i = 0; i < numsSize && !found; i++) {\n        int slot = (unsigned)nums[i] % size;\n        while (table[slot] != -1 && nums[table[slot]] != nums[i]) {\n            slot = (slot + 1) % size;\n        }\n        found = table[slot] != -1;\n        table[slot] = i;\n    }\n    free(table);\n    return found;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    bool containsDuplicate(vector<int>& nums) {\n        unordered_set<int> unique(nums.begin(), nums.end());\n        return unique.size() < nums.size();\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean containsDuplicate(int[] nums) {\n        Set<Integer> unique = new HashSet<>();\n        for (int num : nums) unique.add(num);\n        return unique.size() < nums.length;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Hash set",
+    "steps": [
+      "A set only ever keeps one copy of each value.",
+      "Add every number from `nums` to a set.",
+      "If a number is already there when you add it, it is a duplicate. You can also tell at the end, because the set will be smaller than the array."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "Adding a number to a hash set takes constant time on average, and there are `n` numbers to add."
+    },
+    "space": {
+      "order": "O(n)",
+      "reason": "When there are no duplicates, the set holds every number."
+    }
   },
   "tests": [
     {

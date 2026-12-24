@@ -38,7 +38,26 @@
   "referenceSolution": {
     "javascript": "function hammingWeight(n) {\n  let count = 0;\n  while (n > 0) {\n    n &= n - 1;\n    count++;\n  }\n  return count;\n}",
     "typescript": "function hammingWeight(n: number): number {\n  let count = 0;\n  while (n > 0) {\n    n &= n - 1;\n    count++;\n  }\n  return count;\n}",
-    "python": "def hamming_weight(n: int) -> int:\n    count = 0\n    while n > 0:\n        n &= n - 1\n        count += 1\n    return count"
+    "python": "def hamming_weight(n: int) -> int:\n    count = 0\n    while n > 0:\n        n &= n - 1\n        count += 1\n    return count",
+    "c": "int hammingWeight(int n) {\n    int count = 0;\n    while (n > 0) {\n        n &= n - 1;\n        count++;\n    }\n    return count;\n}",
+    "cpp": "class Solution {\npublic:\n    int hammingWeight(int n) {\n        int count = 0;\n        while (n > 0) {\n            n &= n - 1;\n            count++;\n        }\n        return count;\n    }\n};",
+    "java": "class Solution {\n    public int hammingWeight(int n) {\n        int count = 0;\n        while (n > 0) {\n            n &= n - 1;\n            count++;\n        }\n        return count;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Clear one bit at a time",
+    "steps": [
+      "Subtracting `1` from `n` turns its lowest `1` bit into a `0` and turns every `0` below it into a `1`.",
+      "This means `n & (n - 1)` clears the lowest `1` bit and leaves all the higher bits alone.",
+      "Repeat until `n` is `0`. Each round removes exactly one `1`, so the number of rounds is the answer."
+    ],
+    "time": {
+      "order": "O(k)",
+      "reason": "There is one round for each `1` bit, and `k` is how many there are. It can never be more than 31."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the count is stored."
+    }
   },
   "tests": [
     {

@@ -40,7 +40,26 @@
   "referenceSolution": {
     "javascript": "function uniqueMorseRepresentations(words) {\n  const MORSE = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"];\n  const set = new Set();\n  for (const word of words) {\n    let code = \"\";\n    for (let i = 0; i < word.length; i++) {\n      code += MORSE[word.charCodeAt(i) - 97];\n    }\n    set.add(code);\n  }\n  return set.size;\n}",
     "typescript": "function uniqueMorseRepresentations(words: string[]): number {\n  const MORSE = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"];\n  const set = new Set<string>();\n  for (const word of words) {\n    let code = \"\";\n    for (let i = 0; i < word.length; i++) {\n      code += MORSE[word.charCodeAt(i) - 97];\n    }\n    set.add(code);\n  }\n  return set.size;\n}",
-    "python": "def unique_morse_representations(words: list[str]) -> int:\n    morse = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"]\n    seen = set()\n    for w in words:\n        seen.add(\"\".join(morse[ord(c) - 97] for c in w))\n    return len(seen)"
+    "python": "def unique_morse_representations(words: list[str]) -> int:\n    morse = [\".-\",\"-...\",\"-.-.\",\"-..\",\".\",\"..-.\",\"--.\",\"....\",\"..\",\".---\",\"-.-\",\".-..\",\"--\",\"-.\",\"---\",\".--.\",\"--.-\",\".-.\",\"...\",\"-\",\"..-\",\"...-\",\".--\",\"-..-\",\"-.--\",\"--..\"]\n    seen = set()\n    for w in words:\n        seen.add(\"\".join(morse[ord(c) - 97] for c in w))\n    return len(seen)",
+    "c": "#include <stdlib.h>\n#include <string.h>\n\nint uniqueMorseRepresentations(char** words, int wordsSize) {\n    char* morse[] = {\".-\", \"-...\", \"-.-.\", \"-..\", \".\", \"..-.\", \"--.\", \"....\", \"..\", \".---\", \"-.-\", \".-..\", \"--\",\n                     \"-.\", \"---\", \".--.\", \"--.-\", \".-.\", \"...\", \"-\", \"..-\", \"...-\", \".--\", \"-..-\", \"-.--\", \"--..\"};\n    // A small hash set of translations. An empty slot is NULL.\n    int size = 2 * wordsSize + 1;\n    char** seen = calloc(size, sizeof(char*));\n    int count = 0;\n    for (int i = 0; i < wordsSize; i++) {\n        char* code = calloc(4 * strlen(words[i]) + 1, sizeof(char));\n        int length = 0;\n        for (int j = 0; words[i][j]; j++) {\n            char* letter = morse[words[i][j] - 'a'];\n            strcpy(code + length, letter);\n            length += strlen(letter);\n        }\n\n        unsigned hash = 0;\n        for (int j = 0; j < length; j++) hash = hash * 31 + code[j];\n        int slot = hash % size;\n        while (seen[slot] && strcmp(seen[slot], code) != 0) slot = (slot + 1) % size;\n        if (seen[slot]) {\n            free(code);\n        } else {\n            seen[slot] = code;\n            count++;\n        }\n    }\n    for (int slot = 0; slot < size; slot++) free(seen[slot]);\n    free(seen);\n    return count;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int uniqueMorseRepresentations(vector<string>& words) {\n        vector<string> morse = {\".-\", \"-...\", \"-.-.\", \"-..\", \".\", \"..-.\", \"--.\", \"....\", \"..\", \".---\", \"-.-\", \".-..\", \"--\",\n                                \"-.\", \"---\", \".--.\", \"--.-\", \".-.\", \"...\", \"-\", \"..-\", \"...-\", \".--\", \"-..-\", \"-.--\", \"--..\"};\n        unordered_set<string> seen;\n        for (string& word : words) {\n            string code;\n            for (char ch : word) code += morse[ch - 'a'];\n            seen.insert(code);\n        }\n        return seen.size();\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int uniqueMorseRepresentations(String[] words) {\n        String[] morse = {\".-\", \"-...\", \"-.-.\", \"-..\", \".\", \"..-.\", \"--.\", \"....\", \"..\", \".---\", \"-.-\", \".-..\", \"--\",\n                          \"-.\", \"---\", \".--.\", \"--.-\", \".-.\", \"...\", \"-\", \"..-\", \"...-\", \".--\", \"-..-\", \"-.--\", \"--..\"};\n        Set<String> seen = new HashSet<>();\n        for (String word : words) {\n            StringBuilder code = new StringBuilder();\n            for (char ch : word.toCharArray()) code.append(morse[ch - 'a']);\n            seen.add(code.toString());\n        }\n        return seen.size();\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Set of translated words",
+    "steps": [
+      "Keep a table with the Morse code for each of the 26 letters.",
+      "Translate each word by joining the codes of its letters.",
+      "Add every translation to a set. A set ignores anything it already holds, so its size is the answer."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "Every letter is translated once, and `n` is the number of letters in all the words together."
+    },
+    "space": {
+      "order": "O(n)",
+      "reason": "The set can hold a translation of every word."
+    }
   },
   "tests": [
     {

@@ -44,7 +44,27 @@
       "referenceSolution": {
         "javascript": "function findFarmland(land) {\n    const m = land.length;\n    const n = land[0].length;\n    const result = [];\n    for (let r = 0; r < m; r++) {\n        for (let c = 0; c < n; c++) {\n            if (land[r][c] === 1) {\n                if ((r === 0 || land[r - 1][c] === 0) && (c === 0 || land[r][c - 1] === 0)) {\n                    let r2 = r;\n                    while (r2 + 1 < m && land[r2 + 1][c] === 1) {\n                        r2++;\n                    }\n                    let c2 = c;\n                    while (c2 + 1 < n && land[r][c2 + 1] === 1) {\n                        c2++;\n                    }\n                    result.push([r, c, r2, c2]);\n                }\n            }\n        }\n    }\n    return result;\n}",
         "typescript": "function findFarmland(land: number[][]): number[][] {\n    const m = land.length;\n    const n = land[0].length;\n    const result: number[][] = [];\n    for (let r = 0; r < m; r++) {\n        for (let c = 0; c < n; c++) {\n            if (land[r][c] === 1) {\n                if ((r === 0 || land[r - 1][c] === 0) && (c === 0 || land[r][c - 1] === 0)) {\n                    let r2 = r;\n                    while (r2 + 1 < m && land[r2 + 1][c] === 1) {\n                        r2++;\n                    }\n                    let c2 = c;\n                    while (c2 + 1 < n && land[r][c2 + 1] === 1) {\n                        c2++;\n                    }\n                    result.push([r, c, r2, c2]);\n                }\n            }\n        }\n    }\n    return result;\n}",
-        "python": "def find_farmland(land: list[list[int]]) -> list[list[int]]:\n    m = len(land)\n    n = len(land[0])\n    result = []\n    for r in range(m):\n        for c in range(n):\n            if land[r][c] == 1:\n                if (r == 0 or land[r - 1][c] == 0) and (c == 0 or land[r][c - 1] == 0):\n                    r2 = r\n                    while r2 + 1 < m and land[r2 + 1][c] == 1:\n                        r2 += 1\n                    c2 = c\n                    while c2 + 1 < n and land[r][c2 + 1] == 1:\n                        c2 += 1\n                    result.append([r, c, r2, c2])\n    return result\n"
+        "python": "def find_farmland(land: list[list[int]]) -> list[list[int]]:\n    m = len(land)\n    n = len(land[0])\n    result = []\n    for r in range(m):\n        for c in range(n):\n            if land[r][c] == 1:\n                if (r == 0 or land[r - 1][c] == 0) and (c == 0 or land[r][c - 1] == 0):\n                    r2 = r\n                    while r2 + 1 < m and land[r2 + 1][c] == 1:\n                        r2 += 1\n                    c2 = c\n                    while c2 + 1 < n and land[r][c2 + 1] == 1:\n                        c2 += 1\n                    result.append([r, c, r2, c2])\n    return result\n",
+        "c": "#include <stdlib.h>\n\nint** findFarmland(int** land, int landSize, int* landColSize, int* returnSize, int** returnColumnSizes) {\n    int m = landSize;\n    int n = landColSize[0];\n    int** result = malloc(m * n * sizeof(int*));\n    int* sizes = malloc(m * n * sizeof(int));\n    int count = 0;\n    for (int r = 0; r < m; r++) {\n        for (int c = 0; c < n; c++) {\n            if (land[r][c] == 0) continue;\n            if (r > 0 && land[r - 1][c] == 1) continue;\n            if (c > 0 && land[r][c - 1] == 1) continue;\n            int r2 = r;\n            while (r2 + 1 < m && land[r2 + 1][c] == 1) r2++;\n            int c2 = c;\n            while (c2 + 1 < n && land[r][c2 + 1] == 1) c2++;\n            int* group = malloc(4 * sizeof(int));\n            group[0] = r;\n            group[1] = c;\n            group[2] = r2;\n            group[3] = c2;\n            result[count] = group;\n            sizes[count] = 4;\n            count++;\n        }\n    }\n    *returnSize = count;\n    *returnColumnSizes = sizes;\n    return result;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    vector<vector<int>> findFarmland(vector<vector<int>>& land) {\n        int m = land.size();\n        int n = land[0].size();\n        vector<vector<int>> result;\n        for (int r = 0; r < m; r++) {\n            for (int c = 0; c < n; c++) {\n                if (land[r][c] == 0) continue;\n                if (r > 0 && land[r - 1][c] == 1) continue;\n                if (c > 0 && land[r][c - 1] == 1) continue;\n                int r2 = r;\n                while (r2 + 1 < m && land[r2 + 1][c] == 1) r2++;\n                int c2 = c;\n                while (c2 + 1 < n && land[r][c2 + 1] == 1) c2++;\n                result.push_back({r, c, r2, c2});\n            }\n        }\n        return result;\n    }\n};",
+        "java": "import java.util.*;\n\nclass Solution {\n    public int[][] findFarmland(int[][] land) {\n        int m = land.length;\n        int n = land[0].length;\n        List<int[]> result = new ArrayList<>();\n        for (int r = 0; r < m; r++) {\n            for (int c = 0; c < n; c++) {\n                if (land[r][c] == 0) continue;\n                if (r > 0 && land[r - 1][c] == 1) continue;\n                if (c > 0 && land[r][c - 1] == 1) continue;\n                int r2 = r;\n                while (r2 + 1 < m && land[r2 + 1][c] == 1) r2++;\n                int c2 = c;\n                while (c2 + 1 < n && land[r][c2 + 1] == 1) c2++;\n                result.add(new int[] {r, c, r2, c2});\n            }\n        }\n        return result.toArray(new int[0][]);\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Find the top left corners",
+        "steps": [
+          "Every group is a rectangle and no two groups touch, so each group has exactly one top left corner.",
+          "Scan the cells one by one. A farmland cell is a top left corner when there is no farmland directly above it or directly to its left.",
+          "From each corner, walk down until the farmland ends and walk right until it ends. This gives the bottom right corner.",
+          "Add both corners to the answer and carry on scanning."
+        ],
+        "time": {
+          "order": "O(m · n)",
+          "reason": "Every cell is scanned once. Each group is only measured along its first column and its first row, so no cell is visited more than a few times."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Apart from the answer itself, only a few positions are stored."
+        }
       },
       "tests": [
         {
@@ -276,9 +296,29 @@
         "python": "def longest_subarray(nums: list[int]) -> int:\n    # ...\n    pass\n"
       },
       "referenceSolution": {
-        "javascript": "function longestSubarray(nums) {\n  const n = nums.length;\n  if (n <= 2) return n;\n  const left = new Array(n).fill(1);\n  const right = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) {\n      left[i] = left[i - 1] + 1;\n    }\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) {\n      right[i] = right[i + 1] + 1;\n    }\n  }\n  let maxLen = 0;\n  for (let i = 0; i < n; i++) {\n    maxLen = Math.max(maxLen, left[i]);\n    if (i + 1 < n) maxLen = Math.max(maxLen, left[i] + 1);\n  }\n  for (let i = 1; i < n - 1; i++) {\n    if (nums[i + 1] - nums[i - 1] >= 0) {\n      maxLen = Math.max(maxLen, left[i - 1] + right[i + 1] + 1);\n    }\n  }\n  return maxLen;\n}",
-        "typescript": "function longestSubarray(nums: number[]): number {\n  const n = nums.length;\n  if (n <= 2) return n;\n  const left: number[] = new Array(n).fill(1);\n  const right: number[] = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) {\n      left[i] = left[i - 1] + 1;\n    }\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) {\n      right[i] = right[i + 1] + 1;\n    }\n  }\n  let maxLen = 0;\n  for (let i = 0; i < n; i++) {\n    maxLen = Math.max(maxLen, left[i]);\n    if (i + 1 < n) maxLen = Math.max(maxLen, left[i] + 1);\n  }\n  for (let i = 1; i < n - 1; i++) {\n    if (nums[i + 1] - nums[i - 1] >= 0) {\n      maxLen = Math.max(maxLen, left[i - 1] + right[i + 1] + 1);\n    }\n  }\n  return maxLen;\n}",
-        "python": "def longest_subarray(nums: list[int]) -> int:\n    n = len(nums)\n    if n <= 2:\n        return n\n    left = [1] * n\n    right = [1] * n\n    for i in range(1, n):\n        if nums[i] >= nums[i - 1]:\n            left[i] = left[i - 1] + 1\n    for i in range(n - 2, -1, -1):\n        if nums[i] <= nums[i + 1]:\n            right[i] = right[i + 1] + 1\n    max_len = 0\n    for i in range(n):\n        max_len = max(max_len, left[i])\n        if i + 1 < n:\n            max_len = max(max_len, left[i] + 1)\n    for i in range(1, n - 1):\n        if nums[i + 1] >= nums[i - 1]:\n            max_len = max(max_len, left[i - 1] + right[i + 1] + 1)\n    return max_len\n"
+        "javascript": "function longestSubarray(nums) {\n  const n = nums.length;\n  if (n <= 2) return n;\n  // left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n  const left = new Array(n).fill(1);\n  const right = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) left[i] = left[i - 1] + 1;\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) right[i] = right[i + 1] + 1;\n  }\n  let best = left[n - 1];\n  for (let i = 0; i < n; i++) {\n    // Replace nums[i] to extend the run just before it or just after it.\n    if (i > 0) best = Math.max(best, left[i - 1] + 1);\n    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n    // Replace nums[i] with a value between its neighbours to join both runs.\n    if (i > 0 && i < n - 1 && nums[i - 1] <= nums[i + 1]) {\n      best = Math.max(best, left[i - 1] + 1 + right[i + 1]);\n    }\n  }\n  return best;\n}",
+        "typescript": "function longestSubarray(nums: number[]): number {\n  const n = nums.length;\n  if (n <= 2) return n;\n  // left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n  const left: number[] = new Array(n).fill(1);\n  const right: number[] = new Array(n).fill(1);\n  for (let i = 1; i < n; i++) {\n    if (nums[i] >= nums[i - 1]) left[i] = left[i - 1] + 1;\n  }\n  for (let i = n - 2; i >= 0; i--) {\n    if (nums[i] <= nums[i + 1]) right[i] = right[i + 1] + 1;\n  }\n  let best = left[n - 1];\n  for (let i = 0; i < n; i++) {\n    // Replace nums[i] to extend the run just before it or just after it.\n    if (i > 0) best = Math.max(best, left[i - 1] + 1);\n    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n    // Replace nums[i] with a value between its neighbours to join both runs.\n    if (i > 0 && i < n - 1 && nums[i - 1] <= nums[i + 1]) {\n      best = Math.max(best, left[i - 1] + 1 + right[i + 1]);\n    }\n  }\n  return best;\n}",
+        "python": "def longest_subarray(nums: list[int]) -> int:\n    n = len(nums)\n    if n <= 2:\n        return n\n    # left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n    left = [1] * n\n    right = [1] * n\n    for i in range(1, n):\n        if nums[i] >= nums[i - 1]:\n            left[i] = left[i - 1] + 1\n    for i in range(n - 2, -1, -1):\n        if nums[i] <= nums[i + 1]:\n            right[i] = right[i + 1] + 1\n    best = left[n - 1]\n    for i in range(n):\n        # Replace nums[i] to extend the run just before it or just after it.\n        if i > 0:\n            best = max(best, left[i - 1] + 1)\n        if i < n - 1:\n            best = max(best, right[i + 1] + 1)\n        # Replace nums[i] with a value between its neighbours to join both runs.\n        if 0 < i < n - 1 and nums[i - 1] <= nums[i + 1]:\n            best = max(best, left[i - 1] + 1 + right[i + 1])\n    return best\n",
+        "c": "#include <stdlib.h>\n\nstatic int max(int a, int b) {\n    return a > b ? a : b;\n}\n\nint longestSubarray(int* nums, int numsSize) {\n    int n = numsSize;\n    if (n <= 2) return n;\n    // left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n    int* left = malloc(n * sizeof(int));\n    int* right = malloc(n * sizeof(int));\n    left[0] = 1;\n    for (int i = 1; i < n; i++) {\n        left[i] = nums[i] >= nums[i - 1] ? left[i - 1] + 1 : 1;\n    }\n    right[n - 1] = 1;\n    for (int i = n - 2; i >= 0; i--) {\n        right[i] = nums[i] <= nums[i + 1] ? right[i + 1] + 1 : 1;\n    }\n    int best = left[n - 1];\n    for (int i = 0; i < n; i++) {\n        // Replace nums[i] to extend the run just before it or just after it.\n        if (i > 0) best = max(best, left[i - 1] + 1);\n        if (i < n - 1) best = max(best, right[i + 1] + 1);\n        // Replace nums[i] with a value between its neighbours to join both runs.\n        if (i > 0 && i < n - 1 && nums[i - 1] <= nums[i + 1]) {\n            best = max(best, left[i - 1] + 1 + right[i + 1]);\n        }\n    }\n    free(left);\n    free(right);\n    return best;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int longestSubarray(vector<int>& nums) {\n        int n = nums.size();\n        if (n <= 2) return n;\n        // left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n        vector<int> left(n, 1);\n        vector<int> right(n, 1);\n        for (int i = 1; i < n; i++) {\n            if (nums[i] >= nums[i - 1]) left[i] = left[i - 1] + 1;\n        }\n        for (int i = n - 2; i >= 0; i--) {\n            if (nums[i] <= nums[i + 1]) right[i] = right[i + 1] + 1;\n        }\n        int best = left[n - 1];\n        for (int i = 0; i < n; i++) {\n            // Replace nums[i] to extend the run just before it or just after it.\n            if (i > 0) best = max(best, left[i - 1] + 1);\n            if (i < n - 1) best = max(best, right[i + 1] + 1);\n            // Replace nums[i] with a value between its neighbours to join both runs.\n            if (i > 0 && i < n - 1 && nums[i - 1] <= nums[i + 1]) {\n                best = max(best, left[i - 1] + 1 + right[i + 1]);\n            }\n        }\n        return best;\n    }\n};",
+        "java": "class Solution {\n    public int longestSubarray(int[] nums) {\n        int n = nums.length;\n        if (n <= 2) return n;\n        // left[i]: longest non-decreasing run ending at i. right[i]: longest run starting at i.\n        int[] left = new int[n];\n        int[] right = new int[n];\n        left[0] = 1;\n        for (int i = 1; i < n; i++) {\n            left[i] = nums[i] >= nums[i - 1] ? left[i - 1] + 1 : 1;\n        }\n        right[n - 1] = 1;\n        for (int i = n - 2; i >= 0; i--) {\n            right[i] = nums[i] <= nums[i + 1] ? right[i + 1] + 1 : 1;\n        }\n        int best = left[n - 1];\n        for (int i = 0; i < n; i++) {\n            // Replace nums[i] to extend the run just before it or just after it.\n            if (i > 0) best = Math.max(best, left[i - 1] + 1);\n            if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n            // Replace nums[i] with a value between its neighbours to join both runs.\n            if (i > 0 && i < n - 1 && nums[i - 1] <= nums[i + 1]) {\n                best = Math.max(best, left[i - 1] + 1 + right[i + 1]);\n            }\n        }\n        return best;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Runs from the left and the right",
+        "steps": [
+          "For every index, work out the longest non-decreasing run that ends there and the longest one that begins there. This takes one pass in each direction.",
+          "Now try replacing each number in turn. You can always use it to make the run just before it or just after it one longer.",
+          "You can also join the two runs if the number before it is not larger than the number after it. Any value between those two will fit.",
+          "The answer is the best length you find."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "Two passes measure the runs and one more tries each replacement."
+        },
+        "space": {
+          "order": "O(n)",
+          "reason": "Two arrays store a run length for every index."
+        }
       },
       "tests": [
         {
@@ -419,7 +459,27 @@
       "referenceSolution": {
         "javascript": "function longestArithmetic(nums) {\n  const n = nums.length;\n  if (n <= 2) return n;\n  // left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n  const left = new Array(n).fill(1);\n  const right = new Array(n).fill(1);\n  left[1] = 2;\n  for (let i = 2; i < n; i++) {\n    left[i] = nums[i] - nums[i - 1] === nums[i - 1] - nums[i - 2] ? left[i - 1] + 1 : 2;\n  }\n  right[n - 2] = 2;\n  for (let i = n - 3; i >= 0; i--) {\n    right[i] = nums[i + 1] - nums[i] === nums[i + 2] - nums[i + 1] ? right[i + 1] + 1 : 2;\n  }\n  let best = Math.max(...left);\n  for (let i = 0; i < n; i++) {\n    // Replace nums[i] to extend the run just before it or just after it.\n    if (i > 0) best = Math.max(best, left[i - 1] + 1);\n    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n    // Replace nums[i] with the midpoint of its neighbours to join both runs.\n    if (i > 0 && i < n - 1 && (nums[i + 1] - nums[i - 1]) % 2 === 0) {\n      const d = (nums[i + 1] - nums[i - 1]) / 2;\n      const runLeft = i >= 2 && nums[i - 1] - nums[i - 2] === d ? left[i - 1] : 1;\n      const runRight = i + 2 < n && nums[i + 2] - nums[i + 1] === d ? right[i + 1] : 1;\n      best = Math.max(best, runLeft + 1 + runRight);\n    }\n  }\n  return best;\n}",
         "typescript": "function longestArithmetic(nums: number[]): number {\n  const n = nums.length;\n  if (n <= 2) return n;\n  // left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n  const left: number[] = new Array(n).fill(1);\n  const right: number[] = new Array(n).fill(1);\n  left[1] = 2;\n  for (let i = 2; i < n; i++) {\n    left[i] = nums[i] - nums[i - 1] === nums[i - 1] - nums[i - 2] ? left[i - 1] + 1 : 2;\n  }\n  right[n - 2] = 2;\n  for (let i = n - 3; i >= 0; i--) {\n    right[i] = nums[i + 1] - nums[i] === nums[i + 2] - nums[i + 1] ? right[i + 1] + 1 : 2;\n  }\n  let best = Math.max(...left);\n  for (let i = 0; i < n; i++) {\n    // Replace nums[i] to extend the run just before it or just after it.\n    if (i > 0) best = Math.max(best, left[i - 1] + 1);\n    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n    // Replace nums[i] with the midpoint of its neighbours to join both runs.\n    if (i > 0 && i < n - 1 && (nums[i + 1] - nums[i - 1]) % 2 === 0) {\n      const d = (nums[i + 1] - nums[i - 1]) / 2;\n      const runLeft = i >= 2 && nums[i - 1] - nums[i - 2] === d ? left[i - 1] : 1;\n      const runRight = i + 2 < n && nums[i + 2] - nums[i + 1] === d ? right[i + 1] : 1;\n      best = Math.max(best, runLeft + 1 + runRight);\n    }\n  }\n  return best;\n}",
-        "python": "def longest_arithmetic(nums: List[int]) -> int:\n    n = len(nums)\n    if n <= 2:\n        return n\n    # left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n    left = [1] * n\n    right = [1] * n\n    left[1] = 2\n    for i in range(2, n):\n        left[i] = left[i - 1] + 1 if nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] else 2\n    right[n - 2] = 2\n    for i in range(n - 3, -1, -1):\n        right[i] = right[i + 1] + 1 if nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1] else 2\n    best = max(left)\n    for i in range(n):\n        # Replace nums[i] to extend the run just before it or just after it.\n        if i > 0:\n            best = max(best, left[i - 1] + 1)\n        if i < n - 1:\n            best = max(best, right[i + 1] + 1)\n        # Replace nums[i] with the midpoint of its neighbours to join both runs.\n        if 0 < i < n - 1 and (nums[i + 1] - nums[i - 1]) % 2 == 0:\n            d = (nums[i + 1] - nums[i - 1]) // 2\n            run_left = left[i - 1] if i >= 2 and nums[i - 1] - nums[i - 2] == d else 1\n            run_right = right[i + 1] if i + 2 < n and nums[i + 2] - nums[i + 1] == d else 1\n            best = max(best, run_left + 1 + run_right)\n    return best"
+        "python": "def longest_arithmetic(nums: List[int]) -> int:\n    n = len(nums)\n    if n <= 2:\n        return n\n    # left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n    left = [1] * n\n    right = [1] * n\n    left[1] = 2\n    for i in range(2, n):\n        left[i] = left[i - 1] + 1 if nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] else 2\n    right[n - 2] = 2\n    for i in range(n - 3, -1, -1):\n        right[i] = right[i + 1] + 1 if nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1] else 2\n    best = max(left)\n    for i in range(n):\n        # Replace nums[i] to extend the run just before it or just after it.\n        if i > 0:\n            best = max(best, left[i - 1] + 1)\n        if i < n - 1:\n            best = max(best, right[i + 1] + 1)\n        # Replace nums[i] with the midpoint of its neighbours to join both runs.\n        if 0 < i < n - 1 and (nums[i + 1] - nums[i - 1]) % 2 == 0:\n            d = (nums[i + 1] - nums[i - 1]) // 2\n            run_left = left[i - 1] if i >= 2 and nums[i - 1] - nums[i - 2] == d else 1\n            run_right = right[i + 1] if i + 2 < n and nums[i + 2] - nums[i + 1] == d else 1\n            best = max(best, run_left + 1 + run_right)\n    return best",
+        "c": "#include <stdlib.h>\n\nstatic int max(int a, int b) {\n    return a > b ? a : b;\n}\n\nint longestArithmetic(int* nums, int numsSize) {\n    int n = numsSize;\n    if (n <= 2) return n;\n    // left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n    int* left = malloc(n * sizeof(int));\n    int* right = malloc(n * sizeof(int));\n    left[0] = 1;\n    left[1] = 2;\n    for (int i = 2; i < n; i++) {\n        left[i] = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? left[i - 1] + 1 : 2;\n    }\n    right[n - 1] = 1;\n    right[n - 2] = 2;\n    for (int i = n - 3; i >= 0; i--) {\n        right[i] = nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1] ? right[i + 1] + 1 : 2;\n    }\n    int best = 0;\n    for (int i = 0; i < n; i++) {\n        best = max(best, left[i]);\n        // Replace nums[i] to extend the run just before it or just after it.\n        if (i > 0) best = max(best, left[i - 1] + 1);\n        if (i < n - 1) best = max(best, right[i + 1] + 1);\n        // Replace nums[i] with the midpoint of its neighbours to join both runs.\n        if (i > 0 && i < n - 1 && (nums[i + 1] - nums[i - 1]) % 2 == 0) {\n            int d = (nums[i + 1] - nums[i - 1]) / 2;\n            int runLeft = i >= 2 && nums[i - 1] - nums[i - 2] == d ? left[i - 1] : 1;\n            int runRight = i + 2 < n && nums[i + 2] - nums[i + 1] == d ? right[i + 1] : 1;\n            best = max(best, runLeft + 1 + runRight);\n        }\n    }\n    free(left);\n    free(right);\n    return best;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int longestArithmetic(vector<int>& nums) {\n        int n = nums.size();\n        if (n <= 2) return n;\n        // left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n        vector<int> left(n, 1);\n        vector<int> right(n, 1);\n        left[1] = 2;\n        for (int i = 2; i < n; i++) {\n            left[i] = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? left[i - 1] + 1 : 2;\n        }\n        right[n - 2] = 2;\n        for (int i = n - 3; i >= 0; i--) {\n            right[i] = nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1] ? right[i + 1] + 1 : 2;\n        }\n        int best = 0;\n        for (int i = 0; i < n; i++) {\n            best = max(best, left[i]);\n            // Replace nums[i] to extend the run just before it or just after it.\n            if (i > 0) best = max(best, left[i - 1] + 1);\n            if (i < n - 1) best = max(best, right[i + 1] + 1);\n            // Replace nums[i] with the midpoint of its neighbours to join both runs.\n            if (i > 0 && i < n - 1 && (nums[i + 1] - nums[i - 1]) % 2 == 0) {\n                int d = (nums[i + 1] - nums[i - 1]) / 2;\n                int runLeft = i >= 2 && nums[i - 1] - nums[i - 2] == d ? left[i - 1] : 1;\n                int runRight = i + 2 < n && nums[i + 2] - nums[i + 1] == d ? right[i + 1] : 1;\n                best = max(best, runLeft + 1 + runRight);\n            }\n        }\n        return best;\n    }\n};",
+        "java": "class Solution {\n    public int longestArithmetic(int[] nums) {\n        int n = nums.length;\n        if (n <= 2) return n;\n        // left[i]: longest arithmetic run ending at i. right[i]: longest run starting at i.\n        int[] left = new int[n];\n        int[] right = new int[n];\n        left[0] = 1;\n        left[1] = 2;\n        for (int i = 2; i < n; i++) {\n            left[i] = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? left[i - 1] + 1 : 2;\n        }\n        right[n - 1] = 1;\n        right[n - 2] = 2;\n        for (int i = n - 3; i >= 0; i--) {\n            right[i] = nums[i + 1] - nums[i] == nums[i + 2] - nums[i + 1] ? right[i + 1] + 1 : 2;\n        }\n        int best = 0;\n        for (int i = 0; i < n; i++) {\n            best = Math.max(best, left[i]);\n            // Replace nums[i] to extend the run just before it or just after it.\n            if (i > 0) best = Math.max(best, left[i - 1] + 1);\n            if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n            // Replace nums[i] with the midpoint of its neighbours to join both runs.\n            if (i > 0 && i < n - 1 && (nums[i + 1] - nums[i - 1]) % 2 == 0) {\n                int d = (nums[i + 1] - nums[i - 1]) / 2;\n                int runLeft = i >= 2 && nums[i - 1] - nums[i - 2] == d ? left[i - 1] : 1;\n                int runRight = i + 2 < n && nums[i + 2] - nums[i + 1] == d ? right[i + 1] : 1;\n                best = Math.max(best, runLeft + 1 + runRight);\n            }\n        }\n        return best;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Runs from the left and the right",
+        "steps": [
+          "For every index, work out the longest arithmetic run that ends there and the longest one that begins there. This takes one pass in each direction.",
+          "Now try replacing each number in turn. You can always use it to make the run just before it or just after it one longer.",
+          "You may also be able to join the two runs. The new number has to sit exactly halfway between its neighbours, so their difference must be even. Only a run that already has that same step can be joined.",
+          "The answer is the best length you find."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "Two passes measure the runs and one more tries each replacement."
+        },
+        "space": {
+          "order": "O(n)",
+          "reason": "Two arrays store a run length for every index."
+        }
       },
       "tests": [
         {
@@ -562,7 +622,27 @@
       "referenceSolution": {
         "javascript": "function kthSmallest(matrix, k) {\n  const n = matrix.length;\n  let low = matrix[0][0], high = matrix[n - 1][n - 1];\n  while (low < high) {\n    let mid = low + Math.floor((high - low) / 2);\n    let count = 0, j = n - 1;\n    for (let i = 0; i < n; i++) {\n      while (j >= 0 && matrix[i][j] > mid) j--;\n      count += (j + 1);\n    }\n    if (count < k) low = mid + 1;\n    else high = mid;\n  }\n  return low;\n}",
         "typescript": "function kthSmallest(matrix: number[][], k: number): number {\n  const n = matrix.length;\n  let low = matrix[0][0], high = matrix[n - 1][n - 1];\n  while (low < high) {\n    let mid = low + Math.floor((high - low) / 2);\n    let count = 0, j = n - 1;\n    for (let i = 0; i < n; i++) {\n      while (j >= 0 && matrix[i][j] > mid) j--;\n      count += (j + 1);\n    }\n    if (count < k) low = mid + 1;\n    else high = mid;\n  }\n  return low;\n}",
-        "python": "def kth_smallest(matrix: list[list[int]], k: int) -> int:\n    n = len(matrix)\n    low, high = matrix[0][0], matrix[n - 1][n - 1]\n    while low < high:\n        mid = low + (high - low) // 2\n        count, j = 0, n - 1\n        for i in range(n):\n            while j >= 0 and matrix[i][j] > mid:\n                j -= 1\n            count += (j + 1)\n        if count < k:\n            low = mid + 1\n        else:\n            high = mid\n    return low"
+        "python": "def kth_smallest(matrix: list[list[int]], k: int) -> int:\n    n = len(matrix)\n    low, high = matrix[0][0], matrix[n - 1][n - 1]\n    while low < high:\n        mid = low + (high - low) // 2\n        count, j = 0, n - 1\n        for i in range(n):\n            while j >= 0 and matrix[i][j] > mid:\n                j -= 1\n            count += (j + 1)\n        if count < k:\n            low = mid + 1\n        else:\n            high = mid\n    return low",
+        "c": "int kthSmallest(int** matrix, int matrixSize, int* matrixColSize, int k) {\n    int n = matrixSize;\n    int low = matrix[0][0];\n    int high = matrix[n - 1][n - 1];\n    while (low < high) {\n        int mid = low + (high - low) / 2;\n        int count = 0;\n        int j = n - 1;\n        for (int i = 0; i < n; i++) {\n            while (j >= 0 && matrix[i][j] > mid) j--;\n            count += j + 1;\n        }\n        if (count < k) low = mid + 1;\n        else high = mid;\n    }\n    return low;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int kthSmallest(vector<vector<int>>& matrix, int k) {\n        int n = matrix.size();\n        int low = matrix[0][0];\n        int high = matrix[n - 1][n - 1];\n        while (low < high) {\n            int mid = low + (high - low) / 2;\n            int count = 0;\n            int j = n - 1;\n            for (int i = 0; i < n; i++) {\n                while (j >= 0 && matrix[i][j] > mid) j--;\n                count += j + 1;\n            }\n            if (count < k) low = mid + 1;\n            else high = mid;\n        }\n        return low;\n    }\n};",
+        "java": "class Solution {\n    public int kthSmallest(int[][] matrix, int k) {\n        int n = matrix.length;\n        int low = matrix[0][0];\n        int high = matrix[n - 1][n - 1];\n        while (low < high) {\n            int mid = low + (high - low) / 2;\n            int count = 0;\n            int j = n - 1;\n            for (int i = 0; i < n; i++) {\n                while (j >= 0 && matrix[i][j] > mid) j--;\n                count += j + 1;\n            }\n            if (count < k) low = mid + 1;\n            else high = mid;\n        }\n        return low;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Binary search on the value",
+        "steps": [
+          "The smallest number is in the top left and the largest is in the bottom right. Binary search the values between them.",
+          "For each middle value, count how many numbers in the matrix are not larger than it.",
+          "The rows and columns are sorted, so one walk is enough to count them. Start at the end of the first row and only ever move left or down.",
+          "If the count is less than `k`, the answer must be larger. Otherwise the answer is this value or a smaller one. The search ends on the exact number."
+        ],
+        "time": {
+          "order": "O(n log r)",
+          "reason": "Each count takes at most `2n` moves. The search halves `r` each time, where `r` is the gap between the smallest and the largest number."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Only a few values and counters are stored."
+        }
       },
       "tests": [
         {
@@ -731,7 +811,26 @@
       "referenceSolution": {
         "javascript": "function containsDuplicate(nums) {\n  return new Set(nums).size < nums.length;\n}",
         "typescript": "function containsDuplicate(nums: number[]): boolean {\n  return new Set(nums).size < nums.length;\n}",
-        "python": "def contains_duplicate(nums):\n    return len(set(nums)) < len(nums)\n"
+        "python": "def contains_duplicate(nums):\n    return len(set(nums)) < len(nums)\n",
+        "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n\nbool containsDuplicate(int* nums, int numsSize) {\n    // A small hash set. Each slot stores an index into nums, or -1 when empty.\n    int size = 2 * numsSize + 1;\n    int* table = malloc(size * sizeof(int));\n    memset(table, -1, size * sizeof(int));\n    bool found = false;\n    for (int i = 0; i < numsSize && !found; i++) {\n        int slot = (unsigned)nums[i] % size;\n        while (table[slot] != -1 && nums[table[slot]] != nums[i]) {\n            slot = (slot + 1) % size;\n        }\n        found = table[slot] != -1;\n        table[slot] = i;\n    }\n    free(table);\n    return found;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    bool containsDuplicate(vector<int>& nums) {\n        unordered_set<int> unique(nums.begin(), nums.end());\n        return unique.size() < nums.size();\n    }\n};",
+        "java": "import java.util.*;\n\nclass Solution {\n    public boolean containsDuplicate(int[] nums) {\n        Set<Integer> unique = new HashSet<>();\n        for (int num : nums) unique.add(num);\n        return unique.size() < nums.length;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Hash set",
+        "steps": [
+          "A set only ever keeps one copy of each value.",
+          "Add every number from `nums` to a set.",
+          "If a number is already there when you add it, it is a duplicate. You can also tell at the end, because the set will be smaller than the array."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "Adding a number to a hash set takes constant time on average, and there are `n` numbers to add."
+        },
+        "space": {
+          "order": "O(n)",
+          "reason": "When there are no duplicates, the set holds every number."
+        }
       },
       "tests": [
         {
@@ -853,9 +952,29 @@
         "python": "def max_product(nums):\n    pass\n"
       },
       "referenceSolution": {
-        "javascript": "function maxProduct(nums) {\n  let lo = nums[0], hi = lo, best = lo;\n  for (const x of nums.slice(1)) {\n    [lo, hi] = [Math.min(x, lo*x, hi*x), Math.max(x, lo*x, hi*x)];\n    best = Math.max(best, hi);\n  }\n  return best;\n}",
-        "typescript": "function maxProduct(nums: number[]): number {\n  let lo = nums[0], hi = lo, best = lo;\n  for (const x of nums.slice(1)) {\n    [lo, hi] = [Math.min(x, lo*x, hi*x), Math.max(x, lo*x, hi*x)];\n    best = Math.max(best, hi);\n  }\n  return best;\n}",
-        "python": "def max_product(nums):\n    lo = hi = best = nums[0]\n    for x in nums[1:]:\n        lo, hi = min(x,x*lo,x*hi), max(x,x*lo,x*hi)\n        best = max(best,hi)\n    return best\n"
+        "javascript": "function maxProduct(nums) {\n  let lo = nums[0], hi = lo, best = lo;\n  for (let i = 1; i < nums.length; i++) {\n    const x = nums[i];\n    [lo, hi] = [Math.min(x, lo * x, hi * x), Math.max(x, lo * x, hi * x)];\n    best = Math.max(best, hi);\n  }\n  return best;\n}",
+        "typescript": "function maxProduct(nums: number[]): number {\n  let lo = nums[0], hi = lo, best = lo;\n  for (let i = 1; i < nums.length; i++) {\n    const x = nums[i];\n    [lo, hi] = [Math.min(x, lo * x, hi * x), Math.max(x, lo * x, hi * x)];\n    best = Math.max(best, hi);\n  }\n  return best;\n}",
+        "python": "def max_product(nums):\n    lo = hi = best = nums[0]\n    for i in range(1, len(nums)):\n        x = nums[i]\n        lo, hi = min(x, lo * x, hi * x), max(x, lo * x, hi * x)\n        best = max(best, hi)\n    return best\n",
+        "c": "static int min(int a, int b) {\n    return a < b ? a : b;\n}\n\nstatic int max(int a, int b) {\n    return a > b ? a : b;\n}\n\nint maxProduct(int* nums, int numsSize) {\n    int lo = nums[0];\n    int hi = nums[0];\n    int best = nums[0];\n    for (int i = 1; i < numsSize; i++) {\n        int x = nums[i];\n        int a = lo * x;\n        int b = hi * x;\n        lo = min(x, min(a, b));\n        hi = max(x, max(a, b));\n        best = max(best, hi);\n    }\n    return best;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int maxProduct(vector<int>& nums) {\n        int lo = nums[0];\n        int hi = nums[0];\n        int best = nums[0];\n        for (int i = 1; i < (int)nums.size(); i++) {\n            int x = nums[i];\n            int a = lo * x;\n            int b = hi * x;\n            lo = min({x, a, b});\n            hi = max({x, a, b});\n            best = max(best, hi);\n        }\n        return best;\n    }\n};",
+        "java": "class Solution {\n    public int maxProduct(int[] nums) {\n        int lo = nums[0];\n        int hi = nums[0];\n        int best = nums[0];\n        for (int i = 1; i < nums.length; i++) {\n            int x = nums[i];\n            int a = lo * x;\n            int b = hi * x;\n            lo = Math.min(x, Math.min(a, b));\n            hi = Math.max(x, Math.max(a, b));\n            best = Math.max(best, hi);\n        }\n        return best;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Track the largest and smallest products",
+        "steps": [
+          "For each number, keep both the largest and the smallest product of a subarray that ends there.",
+          "The smallest one matters because of negative numbers. A very negative product becomes a large positive one when it meets another negative number.",
+          "The new values come from three options. These are the number on its own, the number times the old largest product, and the number times the old smallest product.",
+          "The answer is the largest product you see along the way."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "One pass, with constant work for each number."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Only the two current products and the best product are stored."
+        }
       },
       "tests": [
         {
@@ -980,7 +1099,26 @@
       "referenceSolution": {
         "javascript": "function missingNumber(nums) {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
         "typescript": "function missingNumber(nums: number[]): number {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
-        "python": "def missing_number(nums):\n    n = len(nums)\n    return n*(n+1)//2 - sum(nums)\n"
+        "python": "def missing_number(nums):\n    n = len(nums)\n    return n*(n+1)//2 - sum(nums)\n",
+        "c": "int missingNumber(int* nums, int numsSize) {\n    int expected = numsSize * (numsSize + 1) / 2;\n    int actual = 0;\n    for (int i = 0; i < numsSize; i++) actual += nums[i];\n    return expected - actual;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int missingNumber(vector<int>& nums) {\n        int n = nums.size();\n        return n * (n + 1) / 2 - accumulate(nums.begin(), nums.end(), 0);\n    }\n};",
+        "java": "class Solution {\n    public int missingNumber(int[] nums) {\n        int expected = nums.length * (nums.length + 1) / 2;\n        int actual = 0;\n        for (int num : nums) actual += num;\n        return expected - actual;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Compare two sums",
+        "steps": [
+          "If nothing were missing, the numbers from `0` to `n` would add up to `n * (n + 1) / 2`.",
+          "Add up the numbers that are really in the array.",
+          "The difference between the two sums is the missing number."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "The array is added up once."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Only the sum is stored."
+        }
       },
       "tests": [
         {
@@ -1109,7 +1247,27 @@
       "referenceSolution": {
         "javascript": "function minDeletion(s, k) {\n  const counts = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift();\n  }\n  return deletions;\n}",
         "typescript": "function minDeletion(s: string, k: number): number {\n  const counts: Record<string, number> = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift()!;\n  }\n  return deletions;\n}",
-        "python": "def min_deletion(s: str, k: int) -> int:\n    from collections import Counter\n    counts = Counter(s)\n    freqs = sorted(counts.values())\n    deletions = 0\n    while len(freqs) > k:\n        deletions += freqs.pop(0)\n    return deletions\n"
+        "python": "def min_deletion(s: str, k: int) -> int:\n    from collections import Counter\n    counts = Counter(s)\n    freqs = sorted(counts.values())\n    deletions = 0\n    while len(freqs) > k:\n        deletions += freqs.pop(0)\n    return deletions\n",
+        "c": "#include <stdlib.h>\n\nstatic int ascending(const void* a, const void* b) {\n    return *(const int*)a - *(const int*)b;\n}\n\nint minDeletion(char* s, int k) {\n    int counts[26] = {0};\n    for (int i = 0; s[i]; i++) counts[s[i] - 'a']++;\n    qsort(counts, 26, sizeof(int), ascending);\n    // The k largest counts are now at the end. Everything before them is deleted.\n    int deletions = 0;\n    for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n    return deletions;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int minDeletion(string s, int k) {\n        vector<int> counts(26, 0);\n        for (char ch : s) counts[ch - 'a']++;\n        sort(counts.begin(), counts.end());\n        // The k largest counts are now at the end. Everything before them is deleted.\n        int deletions = 0;\n        for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n        return deletions;\n    }\n};",
+        "java": "import java.util.*;\n\nclass Solution {\n    public int minDeletion(String s, int k) {\n        int[] counts = new int[26];\n        for (char ch : s.toCharArray()) counts[ch - 'a']++;\n        Arrays.sort(counts);\n        // The k largest counts are now at the end. Everything before them is deleted.\n        int deletions = 0;\n        for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n        return deletions;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Keep the most common letters",
+        "steps": [
+          "Count how many times each letter appears.",
+          "You can keep at most `k` different letters. Keeping the `k` most common ones leaves the fewest characters to delete.",
+          "Sort the counts from smallest to largest. Add up the small counts until only `k` letters are left.",
+          "That total is the number of deletions."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "Counting reads the string once. There are at most 26 counts, so sorting them adds only a small fixed amount of work."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "There are never more than 26 counts to store."
+        }
       },
       "tests": [
         {
@@ -1217,7 +1375,27 @@
       "referenceSolution": {
         "javascript": "function canJump(nums) {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
         "typescript": "function canJump(nums: number[]): boolean {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
-        "python": "def can_jump(nums):\n    reach = 0\n    for i,x in enumerate(nums):\n        if i > reach: return False\n        reach = max(reach,i+x)\n    return True\n"
+        "python": "def can_jump(nums):\n    reach = 0\n    for i,x in enumerate(nums):\n        if i > reach: return False\n        reach = max(reach,i+x)\n    return True\n",
+        "c": "#include <stdbool.h>\n\nbool canJump(int* nums, int numsSize) {\n    int reach = 0;\n    for (int i = 0; i < numsSize; i++) {\n        if (i > reach) return false;\n        if (i + nums[i] > reach) reach = i + nums[i];\n    }\n    return true;\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    bool canJump(vector<int>& nums) {\n        int reach = 0;\n        for (int i = 0; i < (int)nums.size(); i++) {\n            if (i > reach) return false;\n            reach = max(reach, i + nums[i]);\n        }\n        return true;\n    }\n};",
+        "java": "class Solution {\n    public boolean canJump(int[] nums) {\n        int reach = 0;\n        for (int i = 0; i < nums.length; i++) {\n            if (i > reach) return false;\n            reach = Math.max(reach, i + nums[i]);\n        }\n        return true;\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Track the furthest reach",
+        "steps": [
+          "Walk through the array and remember the furthest index you can get to so far.",
+          "If you come to an index beyond that reach, there is no way to land on it. The answer is `false`.",
+          "Otherwise you can stand on this index and jump as far as `i + nums[i]`. Update the reach if that is further.",
+          "If you get through the whole array, the final index can be reached and the answer is `true`."
+        ],
+        "time": {
+          "order": "O(n)",
+          "reason": "One pass, with constant work at each index."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Only the furthest reach is stored."
+        }
       },
       "tests": [
         {
@@ -1344,7 +1522,27 @@
       "referenceSolution": {
         "javascript": "function bulbSwitch(n) {\n  return Math.floor(Math.sqrt(n));\n}",
         "typescript": "function bulbSwitch(n: number): number {\n  return Math.floor(Math.sqrt(n));\n}",
-        "python": "import math\ndef bulb_switch(n: int) -> int:\n    return int(math.isqrt(n))\n"
+        "python": "import math\ndef bulb_switch(n: int) -> int:\n    return int(math.isqrt(n))\n",
+        "c": "#include <math.h>\n\nint bulbSwitch(int n) {\n    return (int)sqrt(n);\n}",
+        "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int bulbSwitch(int n) {\n        return (int)sqrt(n);\n    }\n};",
+        "java": "class Solution {\n    public int bulbSwitch(int n) {\n        return (int) Math.sqrt(n);\n    }\n}"
+      },
+      "explanation": {
+        "approach": "Count the perfect squares",
+        "steps": [
+          "Bulb `i` is switched once for every number that divides `i`. It ends up on only if it has an odd number of divisors.",
+          "Divisors come in pairs. For `12` they are 1 and 12, 2 and 6, 3 and 4. That is why most numbers have an even count.",
+          "A perfect square has one divisor that pairs with itself. For `9` that divisor is 3. This makes the count odd, so only bulbs at perfect squares stay on.",
+          "The number of perfect squares up to `n` is the square root of `n` rounded down."
+        ],
+        "time": {
+          "order": "O(1)",
+          "reason": "It takes one square root, however large `n` is."
+        },
+        "space": {
+          "order": "O(1)",
+          "reason": "Nothing is stored apart from the answer."
+        }
       },
       "tests": [
         {

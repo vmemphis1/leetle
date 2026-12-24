@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function canJump(nums) {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
     "typescript": "function canJump(nums: number[]): boolean {\n  let reach = 0;\n  for (let i = 0; i < nums.length; i++) {\n    if (i > reach) return false;\n    reach = Math.max(reach, i+nums[i]);\n  }\n  return true;\n}",
-    "python": "def can_jump(nums):\n    reach = 0\n    for i,x in enumerate(nums):\n        if i > reach: return False\n        reach = max(reach,i+x)\n    return True\n"
+    "python": "def can_jump(nums):\n    reach = 0\n    for i,x in enumerate(nums):\n        if i > reach: return False\n        reach = max(reach,i+x)\n    return True\n",
+    "c": "#include <stdbool.h>\n\nbool canJump(int* nums, int numsSize) {\n    int reach = 0;\n    for (int i = 0; i < numsSize; i++) {\n        if (i > reach) return false;\n        if (i + nums[i] > reach) reach = i + nums[i];\n    }\n    return true;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    bool canJump(vector<int>& nums) {\n        int reach = 0;\n        for (int i = 0; i < (int)nums.size(); i++) {\n            if (i > reach) return false;\n            reach = max(reach, i + nums[i]);\n        }\n        return true;\n    }\n};",
+    "java": "class Solution {\n    public boolean canJump(int[] nums) {\n        int reach = 0;\n        for (int i = 0; i < nums.length; i++) {\n            if (i > reach) return false;\n            reach = Math.max(reach, i + nums[i]);\n        }\n        return true;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Track the furthest reach",
+    "steps": [
+      "Walk through the array and remember the furthest index you can get to so far.",
+      "If you come to an index beyond that reach, there is no way to land on it. The answer is `false`.",
+      "Otherwise you can stand on this index and jump as far as `i + nums[i]`. Update the reach if that is further.",
+      "If you get through the whole array, the final index can be reached and the answer is `true`."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "One pass, with constant work at each index."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the furthest reach is stored."
+    }
   },
   "tests": [
     {
