@@ -998,15 +998,17 @@ async function askReferee(question, meta, mismatches, generate) {
     return { ...dispute, answers: i % 2 ? answers.reverse() : answers };
   });
 
-  let verdicts;
+  let reply;
   try {
-    ({ verdicts } = await generate(buildRefereePrompt(question, meta, disputes)));
+    reply = await generate(buildRefereePrompt(question, meta, disputes));
   } catch (err) {
     if (err instanceof GeminiHttpError) throw err;
     console.warn(`The referee's response could not be used: ${err.message}`);
   }
+  // Gemini sometimes returns the list of verdicts without the object around it.
+  const verdicts = [reply?.verdicts ?? reply].flat();
   return disputes.filter(({ answers, outcomes }, i) => {
-    const verdict = Array.isArray(verdicts) ? verdicts.find((entry) => entry?.number === i + 1) : null;
+    const verdict = verdicts.find((entry) => entry?.number === i + 1);
     const isCorrectAnswer = ({ answer }) => verdict?.correct?.includes?.(LETTERS[answers.indexOf(answer)]);
     return verdict?.allowed !== false && !outcomes.every(isCorrectAnswer);
   });

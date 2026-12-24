@@ -488,8 +488,17 @@ def meets_constraints(value):
     expect((await withReferee(judge).verify()).ok).toBe(false);
   });
 
+  it('also understands a referee who leaves out the object around the verdicts', async () => {
+    const verdicts = Array.from({ length: 8 }, (_, i) => ({ number: i + 1, allowed: false, correct: [] }));
+    const generate = vi.fn().mockResolvedValueOnce(solver).mockResolvedValueOnce(verdicts);
+    const result = await crossCheckWithIndependentSolver(
+      { ...puzzle, referenceSolution: faulty }, question, puzzleMeta, generate,
+    );
+    expect(result).toEqual({ ok: true, errors: [] });
+  });
+
   it('rejects the puzzle when the referee gives no verdicts at all', async () => {
-    for (const response of [{}, { verdicts: 'none' }, new SyntaxError('bad JSON')]) {
+    for (const response of [{}, null, { verdicts: 'none' }, new SyntaxError('bad JSON')]) {
       const generate = vi.fn().mockResolvedValueOnce(solver);
       if (response instanceof Error) generate.mockRejectedValueOnce(response);
       else generate.mockResolvedValueOnce(response);
