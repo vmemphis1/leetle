@@ -32,7 +32,8 @@ jobs:
         run: |
           mkdir trial-logs
           for job in 159141303284 159141303686 159146896529 159152077791; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "trial-logs/$job.txt"
+            gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "trial-logs/$job.txt"
+            grep -c TRIAL_REPLY "trial-logs/$job.txt"
           done
       - name: Write the trial
         run: |
