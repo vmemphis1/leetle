@@ -1,4 +1,4 @@
-# Temporary. Tries the new puzzle checks with the real Gemini service, publishes nothing, and is removed afterwards.
+# Temporary. Tries the referee's question with the real Gemini service, publishes nothing, and is removed afterwards.
 name: Try the new checks with Gemini
 
 on:
@@ -8,13 +8,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   trial:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,11 +26,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - name: Fetch the solver's replies from the logs of the earlier trials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir trial-logs
+          for job in 159141303284 159141303686 159146896529 159152077791; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "trial-logs/$job.txt"
+          done
       - name: Write the trial
         run: |
           # The same pipeline, with a few more of its functions made available.
           cp scripts/fetch-daily-leetcode.mjs scripts/trial-pipeline.mjs
-          # Python is left out, because these solutions only exist in JavaScript.
+          # Python is left out, because most of these solutions only exist in JavaScript.
           sed -i '/^    Python: () => runPython(referenceSolution/d' scripts/trial-pipeline.mjs
           echo 'export { checkCompatibility, fetchQuestionBySlug, generateWithGemini, runJsInVm, toSnakeCase };' >> scripts/trial-pipeline.mjs
           cat > scripts/trial-record.mjs <<'EOF'
@@ -47,121 +54,170 @@ jobs:
             const reply = await response.clone().json().catch(() => ({}));
             const [candidate] = reply.candidates ?? [];
             const text = (candidate?.content?.parts ?? []).filter((part) => !part.thought).map((part) => part.text).join('');
-            const kind = options.body.includes('Write a brute-force') ? 'solver' : options.body.includes('Finish a coding puzzle') ? 'finish' : 'puzzle';
+            const prompt = JSON.parse(options.body).contents[0].parts[0].text;
             console.log(`TRIAL_REPLY ${JSON.stringify({
               slug: globalThis.trialSlug,
-              kind,
-              retry: options.body.includes('YOUR PREVIOUS ANSWER'),
-              feedback: JSON.parse(options.body).contents[0].parts[0].text.split('YOUR PREVIOUS ANSWER ')[1],
+              kind: prompt.startsWith('Several programs') ? 'referee' : 'solver',
+              feedback: prompt.split('YOUR PREVIOUS ANSWER ')[1],
+              disputes: prompt.split('THE PROGRAMS GAVE:\n')[1]?.split('\n\nREQUIREMENTS')[0],
               status: response.status,
               seconds: (Date.now() - start) / 1000,
               finish: candidate?.finishReason,
               usage: reply.usageMetadata,
               error: reply.error?.message?.slice(0, 900),
-              text: kind === 'finish' ? undefined : text,
+              text,
             })}`);
+            if (response.status === 429 && /per ?day/i.test(JSON.stringify(reply.error))) {
+              console.log('TRIAL stopped, because the limit for today is reached');
+              process.exit(1);
+            }
             return response;
           };
           EOF
           cat > scripts/trial-cases.mjs <<'EOF'
-          // Typical, correct solutions. "tests" is only given where the statement's examples have several right answers.
-          const right = {
-            'find-minimum-in-rotated-sorted-array': { source: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] > nums[r]) l = m + 1; else r = m; } return nums[l]; }` },
-            'longest-palindromic-substring': { tests: [['cbbd'], ['a'], ['racecar'], ['abacdfgdcabba'], ['zzz']], source: `(s) => { let best = ''; for (let i = 0; i < s.length; i++) for (const [a, b] of [[i, i], [i, i + 1]]) { let l = a, r = b; while (l >= 0 && r < s.length && s[l] === s[r]) { l--; r++; } if (r - l - 1 > best.length) best = s.slice(l + 1, r); } return best; }` },
-            'find-peak-element': { tests: [[[1, 2, 3, 1]], [[1]], [[1, 2]], [[2, 1]], [[1, 3, 5, 4, 2]]], source: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] < nums[m + 1]) l = m + 1; else r = m; } return l; }` },
-            'top-k-frequent-elements': { compareMode: 'unordered', source: `(nums, k) => { const count = new Map(); for (const x of nums) count.set(x, (count.get(x) || 0) + 1); return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => x); }` },
-            'decode-string': { source: `(s) => { const stack = []; let cur = '', num = 0; for (const c of s) { if (c >= '0' && c <= '9') num = num * 10 + Number(c); else if (c === '[') { stack.push([cur, num]); cur = ''; num = 0; } else if (c === ']') { const [prev, k] = stack.pop(); cur = prev + cur.repeat(k); } else cur += c; } return cur; }` },
-            'roman-to-integer': { source: `(s) => { const v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let total = 0; for (let i = 0; i < s.length; i++) total += v[s[i]] < (v[s[i + 1]] ?? 0) ? -v[s[i]] : v[s[i]]; return total; }` },
-            'find-the-difference': { source: `(s, t) => { let x = 0; for (const c of s + t) x ^= c.charCodeAt(0); return String.fromCharCode(x); }` },
-            'destination-city': { source: `(paths) => { const from = new Set(paths.map(([a]) => a)); return paths.find(([, b]) => !from.has(b))[1]; }` },
-            'basic-calculator-ii': { source: `(s) => { const st = []; let num = 0, op = '+'; for (let i = 0; i <= s.length; i++) { const c = s[i]; if (c >= '0' && c <= '9') { num = num * 10 + Number(c); continue; } if (c === ' ') continue; if (op === '+') st.push(num); else if (op === '-') st.push(-num); else if (op === '*') st.push(st.pop() * num); else st.push(Math.trunc(st.pop() / num)); op = c; num = 0; } return st.reduce((a, b) => a + b, 0); }` },
-            'compare-version-numbers': { source: `(version1, version2) => { const a = version1.split('.').map(Number), b = version2.split('.').map(Number); for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? 0, y = b[i] ?? 0; if (x !== y) return x < y ? -1 : 1; } return 0; }` },
-            'minimum-height-trees': { compareMode: 'unordered', source: `(n, edges) => { if (n === 1) return [0]; const next = Array.from({ length: n }, () => new Set()); for (const [a, b] of edges) { next[a].add(b); next[b].add(a); } let leaves = next.flatMap((s, i) => (s.size === 1 ? [i] : [])); let left = n; while (left > 2) { left -= leaves.length; const more = []; for (const x of leaves) for (const y of next[x]) { next[y].delete(x); if (next[y].size === 1) more.push(y); } leaves = more; } return leaves; }` },
-            'course-schedule-ii': { tests: [[2, [[1, 0]]], [1, []], [3, [[1, 0], [2, 1]]], [2, [[0, 1], [1, 0]]], [4, [[1, 0], [2, 1], [3, 2]]]], source: `(numCourses, prerequisites) => { const next = Array.from({ length: numCourses }, () => []), need = Array(numCourses).fill(0); for (const [a, b] of prerequisites) { next[b].push(a); need[a]++; } const order = need.flatMap((x, i) => (x === 0 ? [i] : [])); for (const x of order) for (const y of next[x]) if (--need[y] === 0) order.push(y); return order.length === numCourses ? order : []; }` },
-            // Never tried before.
-            'next-greater-element-i': { source: `(nums1, nums2) => { const next = new Map(), st = []; for (const x of nums2) { while (st.length && st[st.length - 1] < x) next.set(st.pop(), x); st.push(x); } return nums1.map((x) => next.get(x) ?? -1); }` },
-            'is-graph-bipartite': { source: `(graph) => { const color = Array(graph.length).fill(0); for (let s = 0; s < graph.length; s++) { if (color[s]) continue; color[s] = 1; const todo = [s]; while (todo.length) { const x = todo.pop(); for (const y of graph[x]) { if (color[y] === color[x]) return false; if (!color[y]) { color[y] = -color[x]; todo.push(y); } } } } return true; }` },
-            'can-place-flowers': { source: `(flowerbed, n) => { let count = 0; const bed = [...flowerbed]; for (let i = 0; i < bed.length; i++) if (!bed[i] && !bed[i - 1] && !bed[i + 1]) { bed[i] = 1; count++; } return count >= n; }` },
-            'largest-number-at-least-twice-of-others': { source: `(nums) => { let first = -1, second = -1, at = -1; nums.forEach((x, i) => { if (x > first) { second = first; first = x; at = i; } else if (x > second) second = x; }); return first >= 2 * second ? at : -1; }` },
-            'unique-email-addresses': { source: `(emails) => new Set(emails.map((email) => { const [local, domain] = email.split('@'); return local.split('+')[0].split('.').join('') + '@' + domain; })).size` },
-            'array-nesting': { source: `(nums) => { let best = 0; const seen = Array(nums.length).fill(false); for (let i = 0; i < nums.length; i++) { let size = 0; for (let x = i; !seen[x]; x = nums[x]) { seen[x] = true; size++; } best = Math.max(best, size); } return best; }` },
+          // The logs of earlier trials hold real solver replies. Only the referee's question is asked anew.
+          const tricky2 = 159141303284, trial3 = 159146896529, trial4 = 159152077791;
+          const s = {
+            peak: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] < nums[m + 1]) l = m + 1; else r = m; } return l; }`,
+            topK: `(nums, k) => { const count = new Map(); for (const x of nums) count.set(x, (count.get(x) || 0) + 1); return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => x); }`,
+            minimum: `(nums) => Math.min(...nums)`,
+            decode: `(s) => { const stack = []; let cur = '', num = 0; for (const c of s) { if (c >= '0' && c <= '9') num = num * 10 + Number(c); else if (c === '[') { stack.push([cur, num]); cur = ''; num = 0; } else if (c === ']') { const [prev, k] = stack.pop(); cur = prev + cur.repeat(k); } else cur += c; } return cur; }`,
+            difference: `(s, t) => { let x = 0; for (const c of s + t) x ^= c.charCodeAt(0); return String.fromCharCode(x); }`,
+            calculator: `(s) => { const st = []; let num = 0, op = '+'; for (let i = 0; i <= s.length; i++) { const c = s[i]; if (c >= '0' && c <= '9') { num = num * 10 + Number(c); continue; } if (c === ' ') continue; if (op === '+') st.push(num); else if (op === '-') st.push(-num); else if (op === '*') st.push(st.pop() * num); else st.push(Math.trunc(st.pop() / num)); op = c; num = 0; } return st.reduce((a, b) => a + b, 0); }`,
+            roman: `(s) => { const v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let total = 0; for (let i = 0; i < s.length; i++) total += v[s[i]] < (v[s[i + 1]] ?? 0) ? -v[s[i]] : v[s[i]]; return total; }`,
+            palindrome: `(s) => { let best = ''; for (let i = 0; i < s.length; i++) for (let j = i; j < s.length; j++) { const part = s.slice(i, j + 1); if (part.length >= best.length && part === [...part].reverse().join('')) best = part; } return best; }`,
+            versions: `(version1, version2) => { const a = version1.split('.').map(Number), b = version2.split('.').map(Number); for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? 0, y = b[i] ?? 0; if (x !== y) return x < y ? -1 : 1; } return 0; }`,
           };
-          /** The same solution with one mistake that its tests miss. */
-          const slip = (slug, from, to) => {
-            if (right[slug].source.split(from).length !== 2) throw new Error(`Cannot plant the mistake in ${slug}`);
-            return { ...right[slug], slug, faulty: true, source: right[slug].source.replace(from, to) };
-          };
-          export const cases = [
-            ...Object.entries(right).filter(([slug]) => slug !== 'compare-version-numbers').map(([slug, solution]) => ({ slug, ...solution })),
-            { slug: 'find-all-groups-of-farmland', stored: [] },
-            { slug: 'find-the-duplicate-number', stored: [] },
-            { slug: 'kth-smallest-element-in-a-sorted-matrix', stored: [] },
-            { slug: 'single-number', stored: [] },
-            { slug: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element', stored: [] },
-            { slug: 'longest-arithmetic-sequence-after-changing-at-most-one-element', stored: [] },
-            // Rounds negative results down, although the statement says towards zero.
-            slip('basic-calculator-ii', 'Math.trunc', 'Math.floor'),
+          const right = [
+            { slug: 'find-all-groups-of-farmland', log: 159141303686, stored: [] },
+            { slug: 'find-all-groups-of-farmland', log: trial3, stored: [] },
+            { slug: 'find-all-groups-of-farmland', log: trial4, stored: [] },
+            { slug: 'find-the-duplicate-number', log: trial4, stored: [] },
+            { slug: 'find-peak-element', log: tricky2, source: s.peak, tests: [[[1, 2, 3, 1]], [[1]], [[1, 2]], [[2, 1]]] },
+            { slug: 'find-peak-element', log: trial3, source: s.peak, tests: [[[1, 2, 3, 1]], [[1]], [[1, 2]], [[2, 1]]] },
+            { slug: 'top-k-frequent-elements', log: tricky2, source: s.topK, compareMode: 'unordered', tests: [[[1, 1, 1, 2, 2, 3], 2], [[1], 1]] },
+            { slug: 'top-k-frequent-elements', log: trial3, source: s.topK, compareMode: 'unordered', tests: [[[1, 1, 1, 2, 2, 3], 2], [[1], 1]] },
+            { slug: 'find-minimum-in-rotated-sorted-array', log: tricky2, source: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] > nums[r]) l = m + 1; else r = m; } return nums[l]; }`, tests: [[[3, 4, 5, 1, 2]], [[4, 5, 6, 7, 0, 1, 2]], [[11, 13, 15, 17]]] },
+            { slug: 'decode-string', log: tricky2, source: s.decode, tests: [['3[a]2[bc]'], ['3[a2[c]]'], ['2[abc]3[cd]ef']] },
+            { slug: 'find-the-difference', log: trial3, source: s.difference, tests: [['abcd', 'abcde'], ['', 'y']] },
+            { slug: 'basic-calculator-ii', log: trial3, reply: 'basic-calculator-ii (faulty)', source: s.calculator, tests: [['3+2*2'], [' 3/2 '], [' 3+5 / 2 ']] },
+            { slug: 'basic-calculator-ii', log: trial4, reply: 'basic-calculator-ii (faulty)', source: s.calculator, tests: [['3+2*2'], [' 3/2 '], [' 3+5 / 2 ']] },
+            { slug: 'roman-to-integer', log: trial3, source: s.roman, tests: [['III'], ['LVIII'], ['MCMXCIV']] },
+            { slug: 'roman-to-integer', log: trial4, source: s.roman, tests: [['III'], ['LVIII'], ['MCMXCIV']] },
+            // Returns the last of the longest ones. The statement accepts any of them.
+            { slug: 'longest-palindromic-substring', log: trial3, source: s.palindrome, tests: [['cbbd'], ['a'], ['racecar']] },
+          ];
+          // Each of these gets the tests right, and other valid inputs wrong.
+          const wrong = [
+            // Published on 16 December. Never replaces the number before a run.
+            { slug: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element', log: trial4, reply: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element (faulty)', stored: ['    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n', ''] },
+            { slug: 'validate-ip-address', log: trial4, reply: 'validate-ip-address (faulty)', stored: ['num > 255', 'num > 999'] },
+            { slug: 'largest-rectangle-in-histogram', log: trial4, reply: 'largest-rectangle-in-histogram (faulty)', stored: ['h=[...heights,0]', 'h=[...heights,1]'] },
+            { slug: 'number-of-islands', log: trial4, reply: 'number-of-islands (faulty)', stored: ['dfs(r, c - 1)', 'dfs(r, c - 2)'] },
+            // Mixes up rows and columns, which all the square tests miss.
+            { slug: 'find-all-groups-of-farmland', log: trial4, stored: ['c2 + 1 < n', 'c2 + 1 < m'] },
+            // Never finishes for some negative numbers.
+            { slug: 'kth-smallest-element-in-a-sorted-matrix', log: trial4, stored: ['low + Math.floor((high - low) / 2)', 'Math.trunc((low + high) / 2)'] },
+            // Thinks that the number appears exactly twice.
+            { slug: 'find-the-duplicate-number', log: trial4, source: `(nums) => nums.reduce((a, b) => a + b, 0) - ((nums.length - 1) * nums.length) / 2`, tests: [[[1, 3, 4, 2, 2]], [[3, 1, 3, 4, 2]], [[1, 1]]] },
+            // Rounds down instead of towards zero.
+            { slug: 'basic-calculator-ii', log: trial4, reply: 'basic-calculator-ii (faulty)', source: s.calculator.replace('Math.trunc', 'Math.floor'), tests: [['3+2*2'], [' 3/2 '], [' 3+5 / 2 ']] },
+            { slug: 'basic-calculator-ii', log: trial3, reply: 'basic-calculator-ii (faulty)', source: s.calculator.replace('Math.trunc', 'Math.floor'), tests: [['3+2*2'], [' 3/2 '], [' 3+5 / 2 ']] },
             // Ignores the numbers that only the longer version has.
-            slip('compare-version-numbers', 'Math.max', 'Math.min'),
-            // The solutions that were really published on 16 December never replace the number before a run.
-            { slug: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element', faulty: true, stored: ['    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n', ''] },
+            { slug: 'compare-version-numbers', log: trial4, reply: 'compare-version-numbers (faulty)', source: s.versions.replace('Math.max', 'Math.min'), tests: [['1.2', '1.10'], ['1.01', '1.001'], ['1.0', '1.0.0.0']] },
+            // Only looks for a letter that is new.
+            { slug: 'find-the-difference', log: trial3, source: `(s, t) => [...t].find((c) => !s.includes(c)) ?? t[t.length - 1]`, tests: [['abcd', 'abcde'], ['', 'y']] },
+            // Forgets the pair CD.
+            { slug: 'roman-to-integer', log: trial4, source: `(s) => { const pairs = { IV: 4, IX: 9, XL: 40, XC: 90, CM: 900 }, v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let total = 0; for (let i = 0; i < s.length; i++) { const pair = pairs[s.slice(i, i + 2)]; total += pair ?? v[s[i]]; if (pair) i++; } return total; }`, tests: [['III'], ['LVIII'], ['MCMXCIV']] },
+            // Only reads the last digit of a number.
+            { slug: 'decode-string', log: tricky2, source: s.decode.replace('num * 10 + Number(c)', 'Number(c)'), tests: [['3[a]2[bc]'], ['3[a2[c]]'], ['2[abc]3[cd]ef']] },
+            // Forgets that the numbers may still be in order.
+            { slug: 'find-minimum-in-rotated-sorted-array', log: tricky2, source: `(nums) => nums.find((x, i) => i > 0 && x < nums[i - 1]) ?? nums[nums.length - 1]`, tests: [[[3, 4, 5, 1, 2]], [[4, 5, 6, 7, 0, 1, 2]]] },
+            // Takes the numbers that appear at least k times.
+            { slug: 'top-k-frequent-elements', log: trial3, compareMode: 'unordered', source: `(nums, k) => [...new Set(nums)].filter((x) => nums.filter((y) => y === x).length >= k)`, tests: [[[1, 1, 1, 2, 2, 3], 2], [[1], 1]] },
+            // Only looks at the part of the graph that holds node 0.
+            { slug: 'is-graph-bipartite', log: trial4, source: `(graph) => { const color = Array(graph.length).fill(0); color[0] = 1; const todo = [0]; while (todo.length) { const x = todo.pop(); for (const y of graph[x]) { if (color[y] === color[x]) return false; if (!color[y]) { color[y] = -color[x]; todo.push(y); } } } return true; }`, tests: [[[[1, 2, 3], [0, 2], [0, 1, 3], [0, 2]]], [[[1, 3], [0, 2], [1, 3], [0, 2]]]] },
+            // Forgets that a new flower blocks the next plot.
+            { slug: 'can-place-flowers', log: trial4, source: `(flowerbed, n) => { let count = 0; for (let i = 0; i < flowerbed.length; i++) if (!flowerbed[i] && !flowerbed[i - 1] && !flowerbed[i + 1]) count++; return count >= n; }`, tests: [[[1, 0, 0, 0, 1], 1], [[1, 0, 0, 0, 1], 2]] },
+            // Only follows the loop that starts at the first number.
+            { slug: 'array-nesting', log: trial4, source: `(nums) => { let size = 0; const seen = new Set(); for (let x = 0; !seen.has(x); x = nums[x]) { seen.add(x); size++; } return size; }`, tests: [[[5, 4, 0, 3, 1, 6, 2]], [[0, 1, 2]]] },
+          ];
+          export const cases = [...right, ...wrong.map((example) => ({ ...example, faulty: true }))];
+          /** These get both requests. */
+          export const complete = [
+            { slug: 'find-peak-element', source: s.peak, tests: [[[1, 2, 3, 1]], [[1]], [[1, 2]], [[2, 1]]] },
+            { slug: 'longest-palindromic-substring', source: s.palindrome, tests: [['cbbd'], ['a'], ['racecar']] },
+            { slug: 'basic-calculator-ii', source: s.calculator, tests: [['3+2*2'], [' 3/2 '], [' 3+5 / 2 ']] },
+            { slug: 'roman-to-integer', source: s.roman, tests: [['III'], ['LVIII'], ['MCMXCIV']] },
             { slug: 'validate-ip-address', faulty: true, stored: ['num > 255', 'num > 999'] },
-            { slug: 'largest-rectangle-in-histogram', faulty: true, stored: ['h=[...heights,0]', 'h=[...heights,1]'] },
-            { slug: 'number-of-islands', faulty: true, stored: ['dfs(r, c - 1)', 'dfs(r, c - 2)'] },
           ];
           EOF
           cat > scripts/trial.mjs <<'EOF'
           import './trial-record.mjs';
           import { readFileSync } from 'node:fs';
-          import { cases } from './trial-cases.mjs';
+          import { cases, complete } from './trial-cases.mjs';
           import { checkCompatibility, crossCheckWithIndependentSolver, fetchQuestionBySlug, generateWithGemini, runJsInVm, toSnakeCase, validateAndVerifyPuzzle } from './trial-pipeline.mjs';
 
-          /** A stored puzzle, or one made of the statement's own examples and the solution given here. */
-          function buildPuzzle({ source, stored, compareMode = 'exact', tests }, question, meta) {
+          /** The solver's first reply about a problem in the log of an earlier trial. */
+          export function recordedReply({ log, slug, reply = slug }) {
+            for (const line of readFileSync(`trial-logs/${log}.txt`, 'utf8').split('\n')) {
+              const match = / TRIAL_REPLY (\{.*\})\s*$/.exec(line);
+              if (!match) continue;
+              const data = JSON.parse(match[1]);
+              if (data.slug !== reply || data.status !== 200 || data.feedback || data.retry) continue;
+              const answer = JSON.parse(data.text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+              if (!answer.rules?.some((rule) => rule.check)) return answer;
+              // Trial 4 had a check for every rule.
+              const checks = JSON.stringify(JSON.stringify(answer.rules.map((rule) => rule.check)));
+              return { ...answer, python: `${answer.python}\n\nimport copy, json\ndef _load(source):\n    scope = dict(globals())\n    exec(source, scope)\n    return scope['check']\n_checks = [_load(source) for source in json.loads(${checks})]\ndef meets_constraints(*args):\n    return all(check(*copy.deepcopy(args)) for check in _checks)\n` };
+            }
+            throw new Error(`No reply about ${reply} in ${log}`);
+          }
+
+          /** A stored puzzle, or one made of the tests and the solution given here. */
+          export function buildPuzzle({ slug, source, stored, compareMode = 'exact', tests }, meta) {
             if (stored) {
-              const puzzle = JSON.parse(readFileSync(`data/puzzles/${question.titleSlug}.json`, 'utf8'));
+              const puzzle = JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
               for (const lang of ['javascript', 'typescript']) puzzle.referenceSolution[lang] = puzzle.referenceSolution[lang].replace(...(stored.length ? stored : ['', '']));
+              const errors = validateAndVerifyPuzzle(puzzle);
+              if (errors.length) throw new Error(errors.join(' '));
               return puzzle;
             }
             const javascript = `const solve = ${source};\nfunction ${meta.name}(...args) { return solve(...args); }`;
-            const inputs = tests ?? question.exampleTestcaseList.slice(0, 5).map((text) => text.split('\n').map((line) => JSON.parse(line)));
-            const outputs = runJsInVm(javascript, meta.name, inputs.map((input) => ({ input })));
+            const outputs = runJsInVm(javascript, meta.name, tests.map((input) => ({ input })));
             return {
               functionName: meta.name,
               pythonFunctionName: toSnakeCase(meta.name),
               compareMode,
               referenceSolution: { javascript, typescript: javascript },
-              tests: inputs.map((input, i) => ({ id: `t${i + 1}`, label: 'Example', input, expected: outputs[i].output })),
+              tests: tests.map((input, i) => ({ id: `t${i + 1}`, label: 'Example', input, expected: outputs[i].output })),
             };
           }
 
+          const questions = new Map();
           const results = [];
-          for (const example of cases) {
-            const { slug, faulty = false } = example;
-            globalThis.trialSlug = faulty ? `${slug} (faulty)` : slug;
-            const start = Date.now();
-            let result;
-            let meta;
+          for (const example of [...cases, ...complete]) {
+            const { slug, faulty = false, log } = example;
+            globalThis.trialSlug = `${slug}${log ? ` ${log}` : ' both'}${faulty ? ' (faulty)' : ''}`;
+            let result, meta;
             try {
-              const question = await fetchQuestionBySlug(slug);
-              const compat = checkCompatibility(question);
-              if (!compat.ok) {
-                console.log(`TRIAL ${slug}: SKIP ${compat.reason}`);
-                continue;
-              }
-              meta = compat.meta;
-              const puzzle = buildPuzzle(example, question, meta);
-              if (example.stored) console.log(`Its own five tests: ${validateAndVerifyPuzzle(puzzle).join(' ') || 'pass'}`);
-              result = await crossCheckWithIndependentSolver(puzzle, question, meta, (prompt) => generateWithGemini(prompt, { temperature: 0 }));
+              if (!questions.has(slug)) questions.set(slug, await fetchQuestionBySlug(slug));
+              const question = questions.get(slug);
+              meta = checkCompatibility(question).meta;
+              const first = log && recordedReply(example);
+              const ask = (prompt) => (log && prompt.startsWith('Write a brute-force') ? first : generateWithGemini(prompt, { temperature: 0 }));
+              result = await crossCheckWithIndependentSolver(buildPuzzle(example, meta), question, meta, ask);
             } catch (error) {
               result = { ok: false, errors: [`${error.name}: ${error.message}`] };
             }
             const verdict = `${result.ok ? 'accepted' : 'rejected'}, ${result.ok === !faulty ? 'as it should be' : 'WRONGLY'}`;
             results.push([globalThis.trialSlug, verdict]);
-            console.log(`TRIAL ${globalThis.trialSlug}: ${verdict} (${Math.round((Date.now() - start) / 1000)}s)`);
+            console.log(`TRIAL ${globalThis.trialSlug}: ${verdict}`);
             console.log(`TRIAL_RESULT ${JSON.stringify({ slug: globalThis.trialSlug, meta, faulty, ok: result.ok, error: result.errors.join('\n') })}`);
           }
           console.log(`TRIAL SUMMARY ${JSON.stringify(results)}`);
           EOF
-      - name: Try the checks
+      - name: Try the referee
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node --no-warnings scripts/trial.mjs
