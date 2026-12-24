@@ -410,6 +410,11 @@ def meets_constraints(nums):
     expect(await check(faulty, { python, inputs: [...solver.inputs, ...sorted] })).toEqual({ ok: true, errors: [] });
   });
 
+  it('copes with a rule check that changes its arguments', async () => {
+    const python = solver.python.replace('len(nums) >= 1', 'nums.sort() is None');
+    expect(await check(correct, { ...solver, python })).toEqual({ ok: true, errors: [] });
+  });
+
   it('uses the answers that a slow solver had ready when its time was up', async () => {
     // Only variations can have seven numbers.
     const python = solver.python.replace('    best = 0\n', '    while len(nums) == 7: pass\n    best = 0\n');
