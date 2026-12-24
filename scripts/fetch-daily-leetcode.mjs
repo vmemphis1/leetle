@@ -28,6 +28,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GameUnavailableError, openGame } from './play-puzzle.mjs';
 import { openBank, targets } from './puzzle-bank.mjs';
+import { PUZZLES_PART_2 } from '../src/data/puzzlesPart2.ts';
 import { buildProgram, starterFor } from '../src/engine/compiled.ts';
 import vm from 'node:vm';
 import { transform } from 'sucrase';
@@ -428,10 +429,11 @@ REQUIREMENTS:
  */
 export function buildFinishingPrompt(puzzle, errors = []) {
   const { explanation, referenceSolution } = puzzle;
+  const example = PUZZLES_PART_2.find((p) => p.slug === 'group-anagrams').explanation;
   const { python, c, cpp, java } = referenceSolution;
   const retrySection =
     c || cpp || java || explanation
-      ? `\n\nYOUR PREVIOUS ANSWER:\n${JSON.stringify({ c, cpp, java, explanation })}\n\nIT WAS REJECTED:\n${errors.join('\n')}\nFix every problem above and return the complete object again.`
+      ? `\n\nYOUR PREVIOUS ANSWER:\n${JSON.stringify({ c, cpp, java, explanation })}\n\nIT WAS REJECTED:\n${errors.join('\n')}\nFix every problem above and return the complete object again. When a result is wrong, compare that solution with the Python solution line by line, including every constant.`
       : '';
 
   return `Finish a coding puzzle that already has a verified Python solution. Write the same solution in C, C++ and Java, then explain it to players who have just finished the game.
@@ -441,7 +443,7 @@ PUZZLE:
 - Description: ${puzzle.description}
 - Constraints: ${puzzle.constraints.join('; ')}
 - Test inputs:
-${puzzle.tests.map((tc) => `  ${tc.id}: ${tc.inputDisplay}`).join('\n')}
+${puzzle.tests.map((tc) => `  ${tc.id}: ${JSON.stringify(tc.input).slice(1, -1)}`).join('\n')}
 
 VERIFIED PYTHON SOLUTION:
 ${python}
@@ -458,23 +460,26 @@ REQUIREMENTS:
   "c": "<complete C solution>",
   "cpp": "<complete C++ solution>",
   "java": "<complete Java solution>",
+  "workings": "<how often each loop can run, how much work each pass does and how large each extra structure can get>",
   "explanation": {
-    "approach": "<name of the technique in sentence case, 2 to 5 words>",
+    "approach": "<name of the technique, 2 to 5 words>",
     "steps": ["<step 1>", "<step 2>", "<step 3>"],
-    "time": { "order": "O(...)", "reason": "<one sentence>" },
-    "space": { "order": "O(...)", "reason": "<one sentence>" }
+    "time": { "order": "O(...)", "reason": "<one or two short sentences>" },
+    "space": { "order": "O(...)", "reason": "<one or two short sentences>" }
   }
 }
-2. Follow the algorithm of the Python solution. Start each solution from its starter code and keep the signature exactly as it is. Do not write a main function, print anything or hardcode answers for the test inputs.
-3. C is compiled as C23 and C++ as C++23, both with Clang. C has no hash map, set or growing array, so write a small helper above the function if you need one. Allocate arrays that you return with malloc, and set *returnSize and *returnColumnSizes whenever the signature has them.
+2. Follow the algorithm of the Python solution. Start each solution from its starter code, including the lines at its top, and keep the signature exactly as it is. Do not write a main function, print anything or hardcode answers for the test inputs.
+3. C is compiled as C23 and C++ as C++23, both with Clang. C has no hash map, set or growing array, so write a small helper above the function if you need one. Allocate arrays that you return with malloc, and set *returnSize and *returnColumnSizes whenever the signature has them. A char*** parameter is a table of strings, so each cell is a whole string to compare with strcmp. Do not split text with strtok, because it skips empty parts.
 4. Java is compiled as Java 21 for a small runtime. Use only common java.lang and java.util classes. Avoid streams, reflection and String.format.
-5. The explanation appears beside the solution in every language, so describe the idea and not one language's code. Write 3 or 4 steps in plain English for a beginner who could not solve the puzzle. Use short sentences without semicolons, dashes or brackets, and put code names and values in backticks.
-6. time and space describe the solution above in its worst case. Write powers like O(n²). If a letter other than n appears, say what it stands for. Space does not count the input or the returned answer.${retrySection}`;
+5. The explanation appears beside the solution in every language, so describe the idea and not one language's code. Write 3 or 4 steps in plain English for a beginner who could not solve the puzzle, and say why the idea works. Use short sentences without semicolons, dashes or brackets, and put code names and values in backticks. Match the style of this explanation of another puzzle:
+${JSON.stringify(example)}
+6. time and space describe the solution above in its worst case and must follow from your workings. Use n for the size of the input. Give every other size that matters its own letter and say what it stands for, such as the length of an answer that can be much longer than the input. A size that can never pass a small fixed limit, such as the 26 letters of the alphabet, counts as constant. Space does not count the input or the returned answer. Write products like O(n · k) and powers like O(n²).${retrySection}`;
 }
 
 class GeminiHttpError extends Error {}
 
 // Keep service outages separate from attempts to correct a generated puzzle or solver.
+// The waits add up to more than a minute, which also outlasts the limit on requests per minute (429).
 async function requestGemini(url, body, model) {
   const delays = [5_000, 15_000, 45_000];
   for (let attempt = 0; ; attempt++) {
@@ -488,8 +493,8 @@ async function requestGemini(url, body, model) {
 
     const detail = await response.text();
     const delay = delays[attempt];
-    if (!delay || ![500, 502, 503, 504].includes(response.status)) {
-      throw new GeminiHttpError(`Gemini API HTTP ${response.status}: ${detail.slice(0, 300)}`);
+    if (!delay || ![429, 500, 502, 503, 504].includes(response.status)) {
+      throw new GeminiHttpError(`Gemini API HTTP ${response.status}: ${detail.slice(0, 600)}`);
     }
     console.warn(
       `Gemini ${model} HTTP ${response.status}. Retrying in ${delay / 1000}s (${attempt + 1}/${delays.length}).`,

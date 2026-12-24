@@ -152,8 +152,9 @@ export function openGame() {
       return results
         .map((result, i) => ({ ...result, test: puzzle.tests[i] }))
         .filter((result) => result.state !== 'pass')
-        .map(({ test, actualDisplay, reason }) =>
-          `${languageNames[lang]} failed ${test.id} (${test.label}): got ${actualDisplay}, expected ${JSON.stringify(test.expected)}. ${reason}`)
+        // The reason for a near miss is a guess to help players, and it can send Gemini the wrong way.
+        .map(({ test, state, actualDisplay, reason }) =>
+          `${languageNames[lang]} failed ${test.id} (${test.label}): got ${actualDisplay}, expected ${JSON.stringify(test.expected)}.${state === 'close' ? '' : ` ${reason}`}`)
         .join('\n');
     } catch (error) {
       return `${languageNames[lang]} could not be played: ${error.message}`;

@@ -286,6 +286,15 @@ describe('Daily sync Gemini requests', () => {
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
+  it('outlasts the limit on requests per minute', async () => {
+    const start = Date.now();
+    fetchMock.mockImplementation(async () =>
+      Date.now() - start < 60_000 ? new Response('quota', { status: 429 }) : success(correctPuzzle));
+    const result = synthesizeAndVerify(question, meta, 1, { generateSolver: async () => ({ python: bruteForcePy }) });
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toMatchObject({ ok: true });
+  });
+
   it('fails immediately on invalid credentials', async () => {
     fetchMock.mockResolvedValueOnce(new Response('denied', { status: 403 }));
     await expect(synthesizeAndVerify(question, meta)).rejects.toThrow('HTTP 403: denied');
@@ -307,7 +316,7 @@ describe('Daily sync: six languages and the explanation', () => {
   const complete = JSON.parse(readFileSync('data/puzzles/number-of-islands.json', 'utf8'));
   const { explanation, referenceSolution: { javascript, typescript, python, c, cpp, java }, ...rest } = complete;
   const draft = { ...rest, referenceSolution: { javascript, typescript, python } };
-  const answer = { c, cpp, java, explanation };
+  const answer = { c, cpp, java, workings: 'Each cell is visited a few times.', explanation };
   const play = vi.fn();
   const generateRest = vi.fn();
 
@@ -328,6 +337,8 @@ describe('Daily sync: six languages and the explanation', () => {
     expect(play).toHaveBeenLastCalledWith(complete);
     const [prompt] = generateRest.mock.calls[0];
     expect(prompt).toContain(python);
+    // This test is displayed as "5x5 checkerboard-like pattern", which says too little to write code from.
+    expect(prompt).toContain(`t5: ${JSON.stringify(draft.tests[4].input[0])}`);
     expect(prompt).toContain('int numIslands(char*** grid, int gridSize, int* gridColSize)');
     expect(prompt).toContain('int numIslands(vector<vector<string>>& grid)');
     expect(prompt).toContain('public int numIslands(String[][] grid)');
