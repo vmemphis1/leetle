@@ -3,28 +3,32 @@
  * Fetches today's LeetCode Daily Coding Challenge (or a specific --slug),
  * reuses cached solutions, draws from the reserve on failure and tries live alternatives
  * when the reserve is empty. The --replenish mode only updates the reserve. Daily mode
- * strictly verifies all 5 test cases across JS / TS / Python 3, and updates public/daily-puzzles.json.
+ * updates public/daily-puzzles.json.
  *
- * Verification has two independent layers:
+ * Nothing is stored or published until it passes three independent layers of verification:
  *   1. The generated reference solutions (JS / TS / Python) must reproduce every expected value.
  *   2. A separate model call writes a brute-force Python solver from the original LeetCode statement
  *      and the test inputs only (it never sees the expected values or the reference solutions).
  *      Its outputs must match every expected value too. This catches tests that only agree with a
  *      bug shared by all three generated reference solutions.
+ *   3. The real game, opened in Chrome, must accept a solution in all six languages. The C, C++ and
+ *      Java solutions are written at this point, along with the explanation shown after the game.
  *
  * Usage:
  *   GEMINI_API_KEY=... npm run reserve:fill
  *   GEMINI_API_KEY=... node scripts/fetch-daily-leetcode.mjs [--slug two-sum] [--date YYYY-MM-DD] [--force]
  *
  * Optional: GEMINI_MODEL picks the puzzle model, GEMINI_VERIFIER_MODEL picks the model that writes
- * the independent brute-force solver (defaults to GEMINI_MODEL).
+ * the independent brute-force solver (defaults to GEMINI_MODEL). CHROME_PATH picks the browser.
  */
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GameUnavailableError, openGame } from './play-puzzle.mjs';
 import { openBank, targets } from './puzzle-bank.mjs';
+import { buildProgram, starterFor } from '../src/engine/compiled.ts';
 import vm from 'node:vm';
 import { transform } from 'sucrase';
 
@@ -416,6 +420,56 @@ REQUIREMENTS:
 3. Follow the statement literally: enumerate every candidate (every subarray, subset, choice, replacement or ordering the rules allow) and check each one directly against the rules. Avoid clever shortcuts such as greedy choices, two pointers or tricky dynamic programming, unless plain enumeration could not finish within 2 seconds on the arguments above. In that case use the simplest method that can.
 4. Respect every rule in the statement exactly, including limits on values (integers versus real numbers, distinct versus repeated, inclusive versus exclusive bounds).
 5. Return a plain JSON-serialisable value of the stated return type. Never hardcode answers for the arguments above: the function must work for any valid input.${retrySection}`;
+}
+
+/**
+ * Prompt for everything the first draft leaves out. It comes last, so the model can follow a Python
+ * solution that already passed. After a failure it also gets its own answer back to correct.
+ */
+export function buildFinishingPrompt(puzzle, errors = []) {
+  const { explanation, referenceSolution } = puzzle;
+  const { python, c, cpp, java } = referenceSolution;
+  const retrySection =
+    c || cpp || java || explanation
+      ? `\n\nYOUR PREVIOUS ANSWER:\n${JSON.stringify({ c, cpp, java, explanation })}\n\nIT WAS REJECTED:\n${errors.join('\n')}\nFix every problem above and return the complete object again.`
+      : '';
+
+  return `Finish a coding puzzle that already has a verified Python solution. Write the same solution in C, C++ and Java, then explain it to players who have just finished the game.
+
+PUZZLE:
+- Title: ${puzzle.title}
+- Description: ${puzzle.description}
+- Constraints: ${puzzle.constraints.join('; ')}
+- Test inputs:
+${puzzle.tests.map((tc) => `  ${tc.id}: ${tc.inputDisplay}`).join('\n')}
+
+VERIFIED PYTHON SOLUTION:
+${python}
+
+C STARTER CODE:
+${starterFor(puzzle, 'c')}
+C++ STARTER CODE:
+${starterFor(puzzle, 'cpp')}
+JAVA STARTER CODE:
+${starterFor(puzzle, 'java')}
+REQUIREMENTS:
+1. Return ONLY a JSON object matching this schema:
+{
+  "c": "<complete C solution>",
+  "cpp": "<complete C++ solution>",
+  "java": "<complete Java solution>",
+  "explanation": {
+    "approach": "<name of the technique in sentence case, 2 to 5 words>",
+    "steps": ["<step 1>", "<step 2>", "<step 3>"],
+    "time": { "order": "O(...)", "reason": "<one sentence>" },
+    "space": { "order": "O(...)", "reason": "<one sentence>" }
+  }
+}
+2. Follow the algorithm of the Python solution. Start each solution from its starter code and keep the signature exactly as it is. Do not write a main function, print anything or hardcode answers for the test inputs.
+3. C is compiled as C23 and C++ as C++23, both with Clang. C has no hash map, set or growing array, so write a small helper above the function if you need one. Allocate arrays that you return with malloc, and set *returnSize and *returnColumnSizes whenever the signature has them.
+4. Java is compiled as Java 21 for a small runtime. Use only common java.lang and java.util classes. Avoid streams, reflection and String.format.
+5. The explanation appears beside the solution in every language, so describe the idea and not one language's code. Write 3 or 4 steps in plain English for a beginner who could not solve the puzzle. Use short sentences without semicolons, dashes or brackets, and put code names and values in backticks.
+6. time and space describe the solution above in its worst case. Write powers like O(n²). If a letter other than n appears, say what it stands for. Space does not count the input or the returned answer.${retrySection}`;
 }
 
 class GeminiHttpError extends Error {}
@@ -833,12 +887,81 @@ export async function synthesizeAndVerify(question, meta, maxAttempts = 2, deps 
   return { ok: false, error: lastErrors || 'Verification failed' };
 }
 
-async function generate(question) {
+/** Checks that an explanation is complete. Whether the words are right still needs a reader. */
+export function explanationErrors(explanation) {
+  const isText = (value, limit) => typeof value === 'string' && value.trim() !== '' && value.length <= limit;
+  const { approach, steps } = explanation ?? {};
+  const errors = [];
+  if (!isText(approach, 60)) errors.push('explanation.approach must be a name of up to 60 characters');
+  if (!Array.isArray(steps) || steps.length < 2 || steps.length > 6 || !steps.every((step) => isText(step, 400))) {
+    errors.push('explanation.steps must hold 2 to 6 strings of up to 400 characters');
+  }
+  for (const key of ['time', 'space']) {
+    const { order, reason } = explanation?.[key] ?? {};
+    if (!isText(order, 30) || !/^O\(.+\)$/.test(order)) errors.push(`explanation.${key}.order must look like O(n)`);
+    if (!isText(reason, 300)) errors.push(`explanation.${key}.reason must be a sentence of up to 300 characters`);
+  }
+  return errors;
+}
+
+/**
+ * Third layer of verification. The real game must accept the puzzle in all six languages, where
+ * play(puzzle) resolves to a list of errors. Missing or failing C, C++ and Java solutions and the
+ * explanation are written again, up to maxAttempts, before the puzzle is rejected.
+ */
+export async function finishPuzzle(
+  puzzle,
+  play,
+  { generateRest = (prompt) => generateWithGemini(prompt), maxAttempts = 3 } = {},
+) {
+  const basicErrors = validateAndVerifyPuzzle(puzzle);
+  if (basicErrors.length > 0) throw new Error(basicErrors.join('\n'));
+  // Throws when a language cannot represent the inputs, such as a three-dimensional array in C.
+  for (const lang of ['c', 'cpp', 'java']) buildProgram(puzzle, lang, '');
+
+  const check = async (candidate) => [
+    ...explanationErrors(candidate.explanation),
+    ...(await play(candidate)),
+  ];
+  let finished = puzzle;
+  let errors = await check(finished);
+  for (let attempt = 1; errors.length > 0; attempt++) {
+    if (attempt > maxAttempts) throw new Error(`Six-language check failed:\n${errors.join('\n')}`);
+    console.log(
+      `Writing the C, C++ and Java solutions and the explanation for ${puzzle.title} (attempt ${attempt}/${maxAttempts})...`,
+    );
+    let rest;
+    try {
+      rest = await generateRest(buildFinishingPrompt(finished, errors));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      console.warn('The response was malformed JSON.');
+      continue;
+    }
+    const { c, cpp, java, explanation } = rest ?? {};
+    finished = {
+      ...puzzle,
+      referenceSolution: { ...puzzle.referenceSolution, c, cpp, java },
+      explanation,
+    };
+    errors = await check(finished);
+    if (errors.length > 0) console.warn(`Verification failed on attempt ${attempt}:\n${errors.join('\n')}`);
+  }
+  console.log(`${puzzle.title} passes in all six languages.`);
+  return finished;
+}
+
+async function generate(question, bank) {
   const compat = checkCompatibility(question);
   if (!compat.ok) throw new Error(compat.reason);
   const result = await synthesizeAndVerify(question, compat.meta);
   if (!result.ok) throw new Error(result.error);
-  return result.puzzle;
+  return bank.verify(result.puzzle);
+}
+
+/** Trying another puzzle would not help with these. */
+function isOutage(error) {
+  return error instanceof GeminiHttpError || error instanceof GameUnavailableError;
 }
 
 function exclusions(bank) {
@@ -846,7 +969,7 @@ function exclusions(bank) {
 }
 
 export async function replenish(bank, date) {
-  const puzzles = bank.inventory();
+  const puzzles = await bank.inventory();
   const remaining = { ...targets };
   for (const p of puzzles) remaining[p.difficulty]--;
   const excluded = exclusions(bank);
@@ -866,10 +989,10 @@ export async function replenish(bank, date) {
         if (!checkCompatibility(question).ok) continue;
         attempts++;
         try {
-          puzzles.push(await generate(question));
+          puzzles.push(await generate(question, bank));
           remaining[question.difficulty]--;
         } catch (error) {
-          if (error instanceof GeminiHttpError || !process.env.GEMINI_API_KEY) throw error;
+          if (isOutage(error) || !process.env.GEMINI_API_KEY) throw error;
           console.warn(`Skipping ${slug}: ${error.message}`);
         }
       }
@@ -894,7 +1017,7 @@ export async function syncDaily(bank, { slug, force, date }, today = new Date().
   let source = 'Verified cache';
   let primarySlug = slug;
   try {
-    if (!force && slug) puzzle = bank.cached(slug);
+    if (!force && slug) puzzle = await bank.cached(slug);
     if (!puzzle) {
       let question;
       if (slug) {
@@ -906,19 +1029,19 @@ export async function syncDaily(bank, { slug, force, date }, today = new Date().
         question = daily.question;
       }
       primarySlug = question.titleSlug;
-      if (!force) puzzle = bank.cached(primarySlug);
+      if (!force) puzzle = await bank.cached(primarySlug);
       if (!puzzle) {
         source = slug ? 'Requested problem' : 'Official daily';
-        puzzle = await generate(question);
+        puzzle = await generate(question, bank);
       }
     }
   } catch (error) {
     if (slug || force) throw error;
     console.warn(`Official daily unavailable: ${error.message}`);
     source = 'Verified reserve';
-    puzzle = bank.take();
+    puzzle = await bank.take();
     if (!puzzle) {
-      if (error instanceof GeminiHttpError) throw error;
+      if (isOutage(error)) throw error;
       source = 'Live fallback';
       const excluded = exclusions(bank);
       excluded.add(primarySlug);
@@ -926,10 +1049,10 @@ export async function syncDaily(bank, { slug, force, date }, today = new Date().
         try {
           const question = await fetchQuestionBySlug(candidate);
           if (question?.titleSlug !== candidate) continue;
-          puzzle = await generate(question);
+          puzzle = await generate(question, bank);
           break;
         } catch (failure) {
-          if (failure instanceof GeminiHttpError) throw failure;
+          if (isOutage(failure)) throw failure;
           console.warn(`Skipping ${candidate}: ${failure.message}`);
         }
       }
@@ -937,16 +1060,21 @@ export async function syncDaily(bank, { slug, force, date }, today = new Date().
     }
   }
   bank.publish(target, puzzle);
-  const message = `${target} · ${source} · #${puzzle.number} ${puzzle.title} (${puzzle.difficulty})`;
+  const message = `${target} · ${source} · #${puzzle.number} ${puzzle.title} (${puzzle.difficulty}) · Passed in all six languages`;
   console.log(message);
   writeStepSummary(message);
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const bank = openBank(ROOT_DIR, validateAndVerifyPuzzle);
-  if (args.includes('--replenish')) return replenish(bank, new Date().toISOString().slice(0, 10));
-  return syncDaily(bank, parseCliArgs(args));
+  const game = openGame();
+  const bank = openBank(ROOT_DIR, (puzzle) => finishPuzzle(puzzle, game.play));
+  try {
+    if (args.includes('--replenish')) await replenish(bank, new Date().toISOString().slice(0, 10));
+    else await syncDaily(bank, parseCliArgs(args));
+  } finally {
+    await game.close();
+  }
 }
 
 // Only sync when run as a script, so tests can import the verification helpers.

@@ -40,7 +40,27 @@
   "referenceSolution": {
     "javascript": "function minDeletion(s, k) {\n  const counts = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift();\n  }\n  return deletions;\n}",
     "typescript": "function minDeletion(s: string, k: number): number {\n  const counts: Record<string, number> = {};\n  for (const char of s) {\n    counts[char] = (counts[char] || 0) + 1;\n  }\n  const freqs = Object.values(counts).sort((a, b) => a - b);\n  let deletions = 0;\n  while (freqs.length > k) {\n    deletions += freqs.shift()!;\n  }\n  return deletions;\n}",
-    "python": "def min_deletion(s: str, k: int) -> int:\n    from collections import Counter\n    counts = Counter(s)\n    freqs = sorted(counts.values())\n    deletions = 0\n    while len(freqs) > k:\n        deletions += freqs.pop(0)\n    return deletions\n"
+    "python": "def min_deletion(s: str, k: int) -> int:\n    from collections import Counter\n    counts = Counter(s)\n    freqs = sorted(counts.values())\n    deletions = 0\n    while len(freqs) > k:\n        deletions += freqs.pop(0)\n    return deletions\n",
+    "c": "#include <stdlib.h>\n\nstatic int ascending(const void* a, const void* b) {\n    return *(const int*)a - *(const int*)b;\n}\n\nint minDeletion(char* s, int k) {\n    int counts[26] = {0};\n    for (int i = 0; s[i]; i++) counts[s[i] - 'a']++;\n    qsort(counts, 26, sizeof(int), ascending);\n    // The k largest counts are now at the end. Everything before them is deleted.\n    int deletions = 0;\n    for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n    return deletions;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int minDeletion(string s, int k) {\n        vector<int> counts(26, 0);\n        for (char ch : s) counts[ch - 'a']++;\n        sort(counts.begin(), counts.end());\n        // The k largest counts are now at the end. Everything before them is deleted.\n        int deletions = 0;\n        for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n        return deletions;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int minDeletion(String s, int k) {\n        int[] counts = new int[26];\n        for (char ch : s.toCharArray()) counts[ch - 'a']++;\n        Arrays.sort(counts);\n        // The k largest counts are now at the end. Everything before them is deleted.\n        int deletions = 0;\n        for (int i = 0; i < 26 - k; i++) deletions += counts[i];\n        return deletions;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Keep the most common letters",
+    "steps": [
+      "Count how many times each letter appears.",
+      "You can keep at most `k` different letters. Keeping the `k` most common ones leaves the fewest characters to delete.",
+      "Sort the counts from smallest to largest. Add up the small counts until only `k` letters are left.",
+      "That total is the number of deletions."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "Counting reads the string once. There are at most 26 counts, so sorting them adds only a small fixed amount of work."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "There are never more than 26 counts to store."
+    }
   },
   "tests": [
     {

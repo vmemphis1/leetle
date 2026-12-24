@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildIndependentSolverPrompt,
   crossCheckWithIndependentSolver,
+  finishPuzzle,
   synthesizeAndVerify,
   validateAndVerifyPuzzle,
 } from '../../scripts/fetch-daily-leetcode.mjs';
@@ -299,4 +301,73 @@ it('regenerates malformed JSON before verifying the puzzle', async () => {
   });
   expect(result.ok).toBe(true);
   expect(generatePuzzle).toHaveBeenCalledTimes(2);
+});
+
+describe('Daily sync: six languages and the explanation', () => {
+  const complete = JSON.parse(readFileSync('data/puzzles/number-of-islands.json', 'utf8'));
+  const { explanation, referenceSolution: { javascript, typescript, python, c, cpp, java }, ...rest } = complete;
+  const draft = { ...rest, referenceSolution: { javascript, typescript, python } };
+  const answer = { c, cpp, java, explanation };
+  const play = vi.fn();
+  const generateRest = vi.fn();
+
+  beforeEach(() => {
+    play.mockReset().mockResolvedValue([]);
+    generateRest.mockReset().mockResolvedValue(answer);
+  });
+
+  it('plays a complete puzzle without writing anything new', async () => {
+    await expect(finishPuzzle(complete, play, { generateRest })).resolves.toBe(complete);
+    expect(play).toHaveBeenCalledExactlyOnceWith(complete);
+    expect(generateRest).not.toHaveBeenCalled();
+  });
+
+  it('adds the missing languages and explanation from the verified solution and exact signatures', async () => {
+    play.mockResolvedValueOnce(['C has no solution']);
+    await expect(finishPuzzle(draft, play, { generateRest })).resolves.toEqual(complete);
+    expect(play).toHaveBeenLastCalledWith(complete);
+    const [prompt] = generateRest.mock.calls[0];
+    expect(prompt).toContain(python);
+    expect(prompt).toContain('int numIslands(char*** grid, int gridSize, int* gridColSize)');
+    expect(prompt).toContain('int numIslands(vector<vector<string>>& grid)');
+    expect(prompt).toContain('public int numIslands(String[][] grid)');
+    expect(prompt).not.toContain('YOUR PREVIOUS ANSWER');
+  });
+
+  it('returns a failed answer with its errors so it can be corrected', async () => {
+    const broken = { ...answer, java: 'class Solution {}', explanation: { ...explanation, time: { order: 'linear', reason: 'One pass.' } } };
+    generateRest.mockResolvedValueOnce(broken);
+    play.mockResolvedValueOnce(['C has no solution']).mockResolvedValueOnce(['Java did not run: cannot find symbol']);
+    await expect(finishPuzzle(draft, play, { generateRest })).resolves.toEqual(complete);
+    const [prompt] = generateRest.mock.calls[1];
+    expect(prompt).toContain('YOUR PREVIOUS ANSWER');
+    expect(prompt).toContain('class Solution {}');
+    expect(prompt).toContain('Java did not run: cannot find symbol');
+    expect(prompt).toContain('explanation.time.order must look like O(n)');
+  });
+
+  it('tries again after malformed JSON', async () => {
+    generateRest.mockRejectedValueOnce(new SyntaxError('bad JSON'));
+    await expect(finishPuzzle(draft, play, { generateRest })).resolves.toEqual(complete);
+    expect(generateRest).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a puzzle that never passes in every language', async () => {
+    play.mockResolvedValue(['C++ failed t2']);
+    await expect(finishPuzzle(draft, play, { generateRest })).rejects.toThrow('C++ failed t2');
+    expect(generateRest).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects inputs that a language cannot hold before opening the game', async () => {
+    const cube = { ...draft, tests: draft.tests.map((tc: { input: unknown[] }) => ({ ...tc, input: [[tc.input[0]]] })) };
+    cube.referenceSolution = {
+      ...draft.referenceSolution,
+      javascript: `${javascript}\nconst flat = numIslands; numIslands = (cube) => flat(cube[0]);`,
+      typescript: `${typescript}\nconst flat: any = numIslands; (numIslands as any) = (cube: any) => flat(cube[0]);`,
+      python: `${python}\nflat = num_islands\nnum_islands = lambda cube: flat(cube[0])`,
+    };
+    await expect(finishPuzzle(cube, play, { generateRest })).rejects.toThrow('C supports up to two array dimensions');
+    expect(play).not.toHaveBeenCalled();
+    expect(generateRest).not.toHaveBeenCalled();
+  });
 });

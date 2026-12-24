@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function lengthOfLIS(nums) {\n  const dp=nums.map(()=>1);\n  for(let i=0;i<nums.length;i++) for(let j=0;j<i;j++) {\n    if(nums[j]<nums[i]) dp[i]=Math.max(dp[i],dp[j]+1);\n  }\n  return Math.max(...dp);\n}",
     "typescript": "function lengthOfLIS(nums: number[]): number {\n  const dp=nums.map(()=>1);\n  for(let i=0;i<nums.length;i++) for(let j=0;j<i;j++) {\n    if(nums[j]<nums[i]) dp[i]=Math.max(dp[i],dp[j]+1);\n  }\n  return Math.max(...dp);\n}",
-    "python": "def length_of_l_i_s(nums):\n    dp = [1]*len(nums)\n    for i,x in enumerate(nums):\n        for j in range(i):\n            if nums[j]<x: dp[i]=max(dp[i],dp[j]+1)\n    return max(dp)\n"
+    "python": "def length_of_l_i_s(nums):\n    dp = [1]*len(nums)\n    for i,x in enumerate(nums):\n        for j in range(i):\n            if nums[j]<x: dp[i]=max(dp[i],dp[j]+1)\n    return max(dp)\n",
+    "c": "#include <stdlib.h>\n\nint lengthOfLIS(int* nums, int numsSize) {\n    int* dp = malloc(numsSize * sizeof(int));\n    int best = 0;\n    for (int i = 0; i < numsSize; i++) {\n        dp[i] = 1;\n        for (int j = 0; j < i; j++) {\n            if (nums[j] < nums[i] && dp[j] + 1 > dp[i]) dp[i] = dp[j] + 1;\n        }\n        if (dp[i] > best) best = dp[i];\n    }\n    free(dp);\n    return best;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int lengthOfLIS(vector<int>& nums) {\n        vector<int> dp(nums.size(), 1);\n        for (int i = 0; i < (int)nums.size(); i++) {\n            for (int j = 0; j < i; j++) {\n                if (nums[j] < nums[i]) dp[i] = max(dp[i], dp[j] + 1);\n            }\n        }\n        return *max_element(dp.begin(), dp.end());\n    }\n};",
+    "java": "class Solution {\n    public int lengthOfLIS(int[] nums) {\n        int[] dp = new int[nums.length];\n        int best = 0;\n        for (int i = 0; i < nums.length; i++) {\n            dp[i] = 1;\n            for (int j = 0; j < i; j++) {\n                if (nums[j] < nums[i]) dp[i] = Math.max(dp[i], dp[j] + 1);\n            }\n            best = Math.max(best, dp[i]);\n        }\n        return best;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Dynamic programming",
+    "steps": [
+      "For each index, find the length of the longest increasing subsequence that ends exactly there.",
+      "A number on its own is a subsequence of length `1`, so every length starts at `1`.",
+      "Look back at all the numbers before it. Any smaller number can come just before this one, so take the best of their lengths and add one.",
+      "A subsequence can end anywhere, so the answer is the largest length at any index."
+    ],
+    "time": {
+      "order": "O(n²)",
+      "reason": "Each of the `n` numbers looks back at all the numbers before it. A version that uses binary search can do it in `O(n log n)`."
+    },
+    "space": {
+      "order": "O(n)",
+      "reason": "One length is stored for each index."
+    }
   },
   "tests": [
     {

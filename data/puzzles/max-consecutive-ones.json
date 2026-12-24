@@ -36,7 +36,26 @@
   "referenceSolution": {
     "javascript": "function findMaxConsecutiveOnes(nums) {\n  let run=0, best=0;\n  for(const x of nums) {\n    run=x ? run+1 : 0;\n    best=Math.max(best,run);\n  }\n  return best;\n}",
     "typescript": "function findMaxConsecutiveOnes(nums: number[]): number {\n  let run=0, best=0;\n  for(const x of nums) {\n    run=x ? run+1 : 0;\n    best=Math.max(best,run);\n  }\n  return best;\n}",
-    "python": "def find_max_consecutive_ones(nums):\n    best = run = 0\n    for x in nums:\n        run = run+1 if x else 0\n        best = max(best,run)\n    return best\n"
+    "python": "def find_max_consecutive_ones(nums):\n    best = run = 0\n    for x in nums:\n        run = run+1 if x else 0\n        best = max(best,run)\n    return best\n",
+    "c": "int findMaxConsecutiveOnes(int* nums, int numsSize) {\n    int run = 0;\n    int best = 0;\n    for (int i = 0; i < numsSize; i++) {\n        run = nums[i] == 1 ? run + 1 : 0;\n        if (run > best) best = run;\n    }\n    return best;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int findMaxConsecutiveOnes(vector<int>& nums) {\n        int run = 0;\n        int best = 0;\n        for (int num : nums) {\n            run = num == 1 ? run + 1 : 0;\n            best = max(best, run);\n        }\n        return best;\n    }\n};",
+    "java": "class Solution {\n    public int findMaxConsecutiveOnes(int[] nums) {\n        int run = 0;\n        int best = 0;\n        for (int num : nums) {\n            run = num == 1 ? run + 1 : 0;\n            best = Math.max(best, run);\n        }\n        return best;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Running count",
+    "steps": [
+      "Read the array from left to right and count the ones in the current run.",
+      "Add one to the count for every `1`. Set it back to `0` when you reach a `0`.",
+      "Remember the largest count you see. That is the answer."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "One pass over the array."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the current count and the best count are stored."
+    }
   },
   "tests": [
     {

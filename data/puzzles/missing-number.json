@@ -36,7 +36,26 @@
   "referenceSolution": {
     "javascript": "function missingNumber(nums) {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
     "typescript": "function missingNumber(nums: number[]): number {\n  const n = nums.length;\n  return n*(n+1)/2 - nums.reduce((a,b) => a+b,0);\n}",
-    "python": "def missing_number(nums):\n    n = len(nums)\n    return n*(n+1)//2 - sum(nums)\n"
+    "python": "def missing_number(nums):\n    n = len(nums)\n    return n*(n+1)//2 - sum(nums)\n",
+    "c": "int missingNumber(int* nums, int numsSize) {\n    int expected = numsSize * (numsSize + 1) / 2;\n    int actual = 0;\n    for (int i = 0; i < numsSize; i++) actual += nums[i];\n    return expected - actual;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int missingNumber(vector<int>& nums) {\n        int n = nums.size();\n        return n * (n + 1) / 2 - accumulate(nums.begin(), nums.end(), 0);\n    }\n};",
+    "java": "class Solution {\n    public int missingNumber(int[] nums) {\n        int expected = nums.length * (nums.length + 1) / 2;\n        int actual = 0;\n        for (int num : nums) actual += num;\n        return expected - actual;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Compare two sums",
+    "steps": [
+      "If nothing were missing, the numbers from `0` to `n` would add up to `n * (n + 1) / 2`.",
+      "Add up the numbers that are really in the array.",
+      "The difference between the two sums is the missing number."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "The array is added up once."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the sum is stored."
+    }
   },
   "tests": [
     {

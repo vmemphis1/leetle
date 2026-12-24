@@ -33,6 +33,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function climbStairs(n) {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) {\n    [a, b] = [b, a + b];\n  }\n  return b;\n}`,
       typescript: `function climbStairs(n: number): number {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) {\n    const next = a + b;\n    a = b;\n    b = next;\n  }\n  return b;\n}`,
       python: `def climb_stairs(n: int) -> int:\n    if n <= 2:\n        return n\n    a, b = 1, 2\n    for _ in range(3, n + 1):\n        a, b = b, a + b\n    return b\n`,
+      c: `int climbStairs(int n) {\n    if (n <= 2) return n;\n    int a = 1;\n    int b = 2;\n    for (int i = 3; i <= n; i++) {\n        int next = a + b;\n        a = b;\n        b = next;\n    }\n    return b;\n}`,
+      cpp: `class Solution {\npublic:\n    int climbStairs(int n) {\n        if (n <= 2) return n;\n        int a = 1;\n        int b = 2;\n        for (int i = 3; i <= n; i++) {\n            int next = a + b;\n            a = b;\n            b = next;\n        }\n        return b;\n    }\n};`,
+      java: `class Solution {\n    public int climbStairs(int n) {\n        if (n <= 2) return n;\n        int a = 1;\n        int b = 2;\n        for (int i = 3; i <= n; i++) {\n            int next = a + b;\n            a = b;\n            b = next;\n        }\n        return b;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Dynamic programming',
+      steps: [
+        'You can only arrive on a step from one step below or from two steps below.',
+        'That means the number of ways to reach a step is the sum of the ways to reach the two steps under it. This is the Fibonacci sequence.',
+        'There is `1` way to reach the first step and there are `2` ways to reach the second. Build up from there one step at a time.',
+        'Only the last two counts are ever needed, so two variables can replace a full table.',
+      ],
+      time: { order: 'O(n)', reason: 'One addition for each step.' },
+      space: { order: 'O(1)', reason: 'Only the last two counts are stored.' },
     },
     tests: [
       {
@@ -119,6 +133,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function groupAnagrams(strs) {\n  const groups = new Map();\n  for (const s of strs) {\n    const key = Array.from(s).toSorted().join('');\n    if (!groups.has(key)) groups.set(key, []);\n    groups.get(key).push(s);\n  }\n  return Array.from(groups.values());\n}`,
       typescript: `function groupAnagrams(strs: string[]): string[][] {\n  const groups = new Map<string, string[]>();\n  for (const s of strs) {\n    const key = Array.from(s).toSorted().join('');\n    const bucket = groups.get(key);\n    if (bucket) bucket.push(s);\n    else groups.set(key, [s]);\n  }\n  return Array.from(groups.values());\n}`,
       python: `def group_anagrams(strs: list[str]) -> list[list[str]]:\n    groups = defaultdict(list)\n    for s in strs:\n        groups["".join(sorted(s))].append(s)\n    return list(groups.values())\n`,
+      c: `#include <stdlib.h>\n#include <string.h>\n\nstatic int byLetter(const void* a, const void* b) {\n    return *(const char*)a - *(const char*)b;\n}\n\nchar*** groupAnagrams(char** strs, int strsSize, int* returnSize, int** returnColumnSizes) {\n    // A small hash map from sorted letters to a group. Each slot stores a group number, or -1.\n    int tableSize = 2 * strsSize + 1;\n    int* table = malloc(tableSize * sizeof(int));\n    memset(table, -1, tableSize * sizeof(int));\n    char** keys = malloc(strsSize * sizeof(char*));\n    char*** groups = calloc(strsSize, sizeof(char**));\n    int* sizes = calloc(strsSize, sizeof(int));\n    int count = 0;\n\n    for (int i = 0; i < strsSize; i++) {\n        char* key = malloc(strlen(strs[i]) + 1);\n        strcpy(key, strs[i]);\n        qsort(key, strlen(key), 1, byLetter);\n\n        unsigned hash = 0;\n        for (int j = 0; key[j]; j++) hash = hash * 31 + key[j];\n        int slot = hash % tableSize;\n        while (table[slot] != -1 && strcmp(keys[table[slot]], key) != 0) {\n            slot = (slot + 1) % tableSize;\n        }\n\n        if (table[slot] == -1) {\n            keys[count] = key;\n            table[slot] = count++;\n        } else {\n            free(key);\n        }\n        int group = table[slot];\n        groups[group] = realloc(groups[group], (sizes[group] + 1) * sizeof(char*));\n        groups[group][sizes[group]++] = strs[i];\n    }\n\n    for (int i = 0; i < count; i++) free(keys[i]);\n    free(keys);\n    free(table);\n    *returnSize = count;\n    *returnColumnSizes = sizes;\n    return groups;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    vector<vector<string>> groupAnagrams(vector<string>& strs) {\n        unordered_map<string, vector<string>> groups;\n        for (string& s : strs) {\n            string key = s;\n            sort(key.begin(), key.end());\n            groups[key].push_back(s);\n        }\n        vector<vector<string>> answer;\n        for (auto& entry : groups) answer.push_back(entry.second);\n        return answer;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public String[][] groupAnagrams(String[] strs) {\n        Map<String, List<String>> groups = new HashMap<>();\n        for (String s : strs) {\n            char[] letters = s.toCharArray();\n            Arrays.sort(letters);\n            groups.computeIfAbsent(new String(letters), key -> new ArrayList<>()).add(s);\n        }\n        String[][] answer = new String[groups.size()][];\n        int i = 0;\n        for (List<String> group : groups.values()) {\n            answer[i++] = group.toArray(new String[0]);\n        }\n        return answer;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Sorted letters as a key',
+      steps: [
+        'Two words are anagrams when sorting their letters gives the same result. Both `eat` and `tea` become `aet`.',
+        'Use the sorted letters as the key in a hash map. Each key leads to a list of the words that share it.',
+        'Add every word to the list for its key.',
+        'When all the words are placed, the lists in the map are the groups.',
+      ],
+      time: { order: 'O(n · k log k)', reason: 'The letters of each word are sorted. There are `n` words with up to `k` letters each.' },
+      space: { order: 'O(n · k)', reason: 'The map stores every word and its sorted key.' },
     },
     tests: [
       {
@@ -205,6 +233,19 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function topKFrequent(nums, k) {\n  const freq = new Map();\n  for (const n of nums) freq.set(n, (freq.get(n) ?? 0) + 1);\n  return Array.from(freq.entries())\n    .toSorted((a, b) => b[1] - a[1])\n    .slice(0, k)\n    .map(([num]) => num);\n}`,
       typescript: `function topKFrequent(nums: number[], k: number): number[] {\n  const freq = new Map<number, number>();\n  for (const n of nums) freq.set(n, (freq.get(n) ?? 0) + 1);\n  return Array.from(freq.entries())\n    .toSorted((a, b) => b[1] - a[1])\n    .slice(0, k)\n    .map(([num]) => num);\n}`,
       python: `def top_k_frequent(nums: list[int], k: int) -> list[int]:\n    return [num for num, _ in Counter(nums).most_common(k)]\n`,
+      c: `#include <stdlib.h>\n\ntypedef struct {\n    int value;\n    int count;\n} Entry;\n\nstatic int byCount(const void* a, const void* b) {\n    return ((const Entry*)b)->count - ((const Entry*)a)->count;\n}\n\nint* topKFrequent(int* nums, int numsSize, int k, int* returnSize) {\n    // A small hash map. A slot with a count of zero is empty.\n    int size = 2 * numsSize + 1;\n    Entry* entries = calloc(size, sizeof(Entry));\n    for (int i = 0; i < numsSize; i++) {\n        int slot = (unsigned)nums[i] % size;\n        while (entries[slot].count > 0 && entries[slot].value != nums[i]) {\n            slot = (slot + 1) % size;\n        }\n        entries[slot].value = nums[i];\n        entries[slot].count++;\n    }\n    qsort(entries, size, sizeof(Entry), byCount);\n    int* answer = malloc(k * sizeof(int));\n    for (int i = 0; i < k; i++) answer[i] = entries[i].value;\n    free(entries);\n    *returnSize = k;\n    return answer;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    vector<int> topKFrequent(vector<int>& nums, int k) {\n        unordered_map<int, int> counts;\n        for (int num : nums) counts[num]++;\n        vector<pair<int, int>> entries(counts.begin(), counts.end());\n        sort(entries.begin(), entries.end(), [](auto& a, auto& b) { return a.second > b.second; });\n        vector<int> answer;\n        for (int i = 0; i < k; i++) answer.push_back(entries[i].first);\n        return answer;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int[] topKFrequent(int[] nums, int k) {\n        Map<Integer, Integer> counts = new HashMap<>();\n        for (int num : nums) counts.merge(num, 1, Integer::sum);\n        List<Integer> values = new ArrayList<>(counts.keySet());\n        values.sort((a, b) -> counts.get(b) - counts.get(a));\n        int[] answer = new int[k];\n        for (int i = 0; i < k; i++) answer[i] = values.get(i);\n        return answer;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Count, then sort',
+      steps: [
+        'Use a hash map to count how many times each number appears.',
+        'Put the different numbers in order of their counts, with the largest count first.',
+        'Take the first `k` numbers from that order.',
+      ],
+      time: { order: 'O(n log n)', reason: 'Counting takes one pass. Putting the counts in order is the slowest part, because all `n` numbers could be different.' },
+      space: { order: 'O(n)', reason: 'The map holds one count for each different number.' },
     },
     tests: [
       {
@@ -291,6 +332,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function coinChange(coins, amount) {\n  const dp = new Array(amount + 1).fill(Infinity);\n  dp[0] = 0;\n  for (let a = 1; a <= amount; a++) {\n    for (const c of coins) {\n      if (c <= a && dp[a - c] + 1 < dp[a]) dp[a] = dp[a - c] + 1;\n    }\n  }\n  return dp[amount] === Infinity ? -1 : dp[amount];\n}`,
       typescript: `function coinChange(coins: number[], amount: number): number {\n  const dp = new Array<number>(amount + 1).fill(Infinity);\n  dp[0] = 0;\n  for (let a = 1; a <= amount; a++) {\n    for (const c of coins) {\n      if (c <= a && dp[a - c] + 1 < dp[a]) dp[a] = dp[a - c] + 1;\n    }\n  }\n  return dp[amount] === Infinity ? -1 : dp[amount];\n}`,
       python: `def coin_change(coins: list[int], amount: int) -> int:\n    dp = [amount + 1] * (amount + 1)\n    dp[0] = 0\n    for a in range(1, amount + 1):\n        for c in coins:\n            if c <= a and dp[a - c] + 1 < dp[a]:\n                dp[a] = dp[a - c] + 1\n    return -1 if dp[amount] > amount else dp[amount]\n`,
+      c: `#include <stdlib.h>\n\nint coinChange(int* coins, int coinsSize, int amount) {\n    int* dp = malloc((amount + 1) * sizeof(int));\n    dp[0] = 0;\n    for (int a = 1; a <= amount; a++) {\n        dp[a] = amount + 1;\n        for (int i = 0; i < coinsSize; i++) {\n            if (coins[i] <= a && dp[a - coins[i]] + 1 < dp[a]) {\n                dp[a] = dp[a - coins[i]] + 1;\n            }\n        }\n    }\n    int fewest = dp[amount];\n    free(dp);\n    return fewest > amount ? -1 : fewest;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int coinChange(vector<int>& coins, int amount) {\n        vector<int> dp(amount + 1, amount + 1);\n        dp[0] = 0;\n        for (int a = 1; a <= amount; a++) {\n            for (int coin : coins) {\n                if (coin <= a) dp[a] = min(dp[a], dp[a - coin] + 1);\n            }\n        }\n        return dp[amount] > amount ? -1 : dp[amount];\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int coinChange(int[] coins, int amount) {\n        int[] dp = new int[amount + 1];\n        Arrays.fill(dp, amount + 1);\n        dp[0] = 0;\n        for (int a = 1; a <= amount; a++) {\n            for (int coin : coins) {\n                if (coin <= a) dp[a] = Math.min(dp[a], dp[a - coin] + 1);\n            }\n        }\n        return dp[amount] > amount ? -1 : dp[amount];\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Dynamic programming',
+      steps: [
+        'Let `dp[a]` be the fewest coins that make the amount `a`. An amount of `0` needs no coins.',
+        'Every other amount starts with a value too large to be real, which means it cannot be made yet.',
+        'Work up from `1`. For each amount, try every coin that fits as the last coin. The total is one more than the best answer for what is left over.',
+        'If `dp[amount]` never changed from its starting value, no mix of coins works and the answer is `-1`.',
+      ],
+      time: { order: 'O(n · amount)', reason: 'Each amount up to the target tries all `n` coins.' },
+      space: { order: 'O(amount)', reason: 'One value is stored for every amount from `0` up to the target.' },
     },
     tests: [
       {
@@ -377,6 +432,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function searchRotated(nums, target) {\n  let lo = 0, hi = nums.length - 1;\n  while (lo <= hi) {\n    const mid = (lo + hi) >> 1;\n    if (nums[mid] === target) return mid;\n    if (nums[lo] <= nums[mid]) {\n      if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;\n      else lo = mid + 1;\n    } else {\n      if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;\n      else hi = mid - 1;\n    }\n  }\n  return -1;\n}`,
       typescript: `function searchRotated(nums: number[], target: number): number {\n  let lo = 0, hi = nums.length - 1;\n  while (lo <= hi) {\n    const mid = (lo + hi) >> 1;\n    if (nums[mid] === target) return mid;\n    if (nums[lo] <= nums[mid]) {\n      if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;\n      else lo = mid + 1;\n    } else {\n      if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;\n      else hi = mid - 1;\n    }\n  }\n  return -1;\n}`,
       python: `def search_rotated(nums: list[int], target: int) -> int:\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[lo] <= nums[mid]:\n            if nums[lo] <= target < nums[mid]:\n                hi = mid - 1\n            else:\n                lo = mid + 1\n        else:\n            if nums[mid] < target <= nums[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1\n`,
+      c: `int searchRotated(int* nums, int numsSize, int target) {\n    int lo = 0;\n    int hi = numsSize - 1;\n    while (lo <= hi) {\n        int mid = lo + (hi - lo) / 2;\n        if (nums[mid] == target) return mid;\n        if (nums[lo] <= nums[mid]) {\n            if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;\n            else lo = mid + 1;\n        } else {\n            if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;\n            else hi = mid - 1;\n        }\n    }\n    return -1;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int searchRotated(vector<int>& nums, int target) {\n        int lo = 0;\n        int hi = nums.size() - 1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (nums[mid] == target) return mid;\n            if (nums[lo] <= nums[mid]) {\n                if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;\n                else lo = mid + 1;\n            } else {\n                if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;\n                else hi = mid - 1;\n            }\n        }\n        return -1;\n    }\n};`,
+      java: `class Solution {\n    public int searchRotated(int[] nums, int target) {\n        int lo = 0;\n        int hi = nums.length - 1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (nums[mid] == target) return mid;\n            if (nums[lo] <= nums[mid]) {\n                if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;\n                else lo = mid + 1;\n            } else {\n                if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;\n                else hi = mid - 1;\n            }\n        }\n        return -1;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Binary search on the sorted side',
+      steps: [
+        'Look at the middle number. If it is the target, return its index.',
+        'A rotated array only breaks its order in one place, so at least one side of the middle is still sorted. If `nums[lo]` is not larger than `nums[mid]`, it is the left side.',
+        'The two ends of the sorted side tell you whether the target can be inside it. If it can, search that side next. If not, search the other side.',
+        'Repeat until you find the target or there is nothing left to search.',
+      ],
+      time: { order: 'O(log n)', reason: 'Every step rules out half of the numbers that are left.' },
+      space: { order: 'O(1)', reason: 'Only three indices are stored.' },
     },
     tests: [
       {
@@ -463,6 +532,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function longestConsecutive(nums) {\n  const set = new Set(nums);\n  let best = 0;\n  for (const n of set) {\n    if (!set.has(n - 1)) {\n      let cur = n;\n      while (set.has(cur + 1)) cur++;\n      best = Math.max(best, cur - n + 1);\n    }\n  }\n  return best;\n}`,
       typescript: `function longestConsecutive(nums: number[]): number {\n  const set = new Set<number>(nums);\n  let best = 0;\n  for (const n of set) {\n    if (!set.has(n - 1)) {\n      let cur = n;\n      while (set.has(cur + 1)) cur++;\n      best = Math.max(best, cur - n + 1);\n    }\n  }\n  return best;\n}`,
       python: `def longest_consecutive(nums: list[int]) -> int:\n    s = set(nums)\n    best = 0\n    for n in s:\n        if n - 1 not in s:\n            cur = n\n            while cur + 1 in s:\n                cur += 1\n            best = max(best, cur - n + 1)\n    return best\n`,
+      c: `#include <stdlib.h>\n#include <string.h>\n\n// Returns the slot that holds value, or the empty slot where it belongs.\nstatic int findSlot(int* table, int size, int* nums, int value) {\n    int slot = (unsigned)value % size;\n    while (table[slot] != -1 && nums[table[slot]] != value) {\n        slot = (slot + 1) % size;\n    }\n    return slot;\n}\n\nint longestConsecutive(int* nums, int numsSize) {\n    // A small hash set. Each slot stores an index into nums, or -1 when empty.\n    int size = 2 * numsSize + 1;\n    int* table = malloc(size * sizeof(int));\n    memset(table, -1, size * sizeof(int));\n    for (int i = 0; i < numsSize; i++) {\n        table[findSlot(table, size, nums, nums[i])] = i;\n    }\n    int best = 0;\n    for (int slot = 0; slot < size; slot++) {\n        if (table[slot] == -1) continue;\n        int start = nums[table[slot]];\n        if (table[findSlot(table, size, nums, start - 1)] != -1) continue;\n        int end = start;\n        while (table[findSlot(table, size, nums, end + 1)] != -1) end++;\n        if (end - start + 1 > best) best = end - start + 1;\n    }\n    free(table);\n    return best;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int longestConsecutive(vector<int>& nums) {\n        unordered_set<int> values(nums.begin(), nums.end());\n        int best = 0;\n        for (int start : values) {\n            if (values.count(start - 1)) continue;\n            int end = start;\n            while (values.count(end + 1)) end++;\n            best = max(best, end - start + 1);\n        }\n        return best;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int longestConsecutive(int[] nums) {\n        Set<Integer> values = new HashSet<>();\n        for (int num : nums) values.add(num);\n        int best = 0;\n        for (int start : values) {\n            if (values.contains(start - 1)) continue;\n            int end = start;\n            while (values.contains(end + 1)) end++;\n            best = Math.max(best, end - start + 1);\n        }\n        return best;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Hash set',
+      steps: [
+        'Put every number in a hash set. This removes duplicates and lets you check whether a number exists in constant time.',
+        'A number begins a run only when the number just below it is missing. Skip every number that does not begin a run.',
+        'From each beginning, count upwards for as long as the next number is in the set.',
+        'The longest of these runs is the answer.',
+      ],
+      time: { order: 'O(n)', reason: 'Counting only starts at the beginning of a run, so each number is counted once.' },
+      space: { order: 'O(n)', reason: 'The set holds every different number.' },
     },
     tests: [
       {
@@ -549,6 +632,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function rob(nums) {\n  let prev2 = 0, prev1 = 0;\n  for (const n of nums) {\n    const next = Math.max(prev1, prev2 + n);\n    prev2 = prev1;\n    prev1 = next;\n  }\n  return prev1;\n}`,
       typescript: `function rob(nums: number[]): number {\n  let prev2 = 0, prev1 = 0;\n  for (const n of nums) {\n    const next = Math.max(prev1, prev2 + n);\n    prev2 = prev1;\n    prev1 = next;\n  }\n  return prev1;\n}`,
       python: `def rob(nums: list[int]) -> int:\n    prev2 = prev1 = 0\n    for n in nums:\n        prev2, prev1 = prev1, max(prev1, prev2 + n)\n    return prev1\n`,
+      c: `int rob(int* nums, int numsSize) {\n    int prev2 = 0;\n    int prev1 = 0;\n    for (int i = 0; i < numsSize; i++) {\n        int next = prev2 + nums[i] > prev1 ? prev2 + nums[i] : prev1;\n        prev2 = prev1;\n        prev1 = next;\n    }\n    return prev1;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int rob(vector<int>& nums) {\n        int prev2 = 0;\n        int prev1 = 0;\n        for (int cash : nums) {\n            int next = max(prev1, prev2 + cash);\n            prev2 = prev1;\n            prev1 = next;\n        }\n        return prev1;\n    }\n};`,
+      java: `class Solution {\n    public int rob(int[] nums) {\n        int prev2 = 0;\n        int prev1 = 0;\n        for (int cash : nums) {\n            int next = Math.max(prev1, prev2 + cash);\n            prev2 = prev1;\n            prev1 = next;\n        }\n        return prev1;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Dynamic programming',
+      steps: [
+        'Walk down the street and work out the most cash you could have after each house.',
+        'Each house gives you two choices. You can skip it and keep the best total from the house before. Or you can rob it and add its cash to the best total from two houses back.',
+        'Take the larger of the two. The total after the last house is the answer.',
+        'Only the last two totals are ever needed, so two variables can replace a full table.',
+      ],
+      time: { order: 'O(n)', reason: 'One comparison for each house.' },
+      space: { order: 'O(1)', reason: 'Only the last two totals are stored.' },
     },
     tests: [
       {
@@ -635,6 +732,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function trap(height) {\n  let l = 0, r = height.length - 1;\n  let lMax = 0, rMax = 0, water = 0;\n  while (l < r) {\n    if (height[l] < height[r]) {\n      lMax = Math.max(lMax, height[l]);\n      water += lMax - height[l];\n      l++;\n    } else {\n      rMax = Math.max(rMax, height[r]);\n      water += rMax - height[r];\n      r--;\n    }\n  }\n  return water;\n}`,
       typescript: `function trap(height: number[]): number {\n  let l = 0, r = height.length - 1;\n  let lMax = 0, rMax = 0, water = 0;\n  while (l < r) {\n    if (height[l] < height[r]) {\n      lMax = Math.max(lMax, height[l]);\n      water += lMax - height[l];\n      l++;\n    } else {\n      rMax = Math.max(rMax, height[r]);\n      water += rMax - height[r];\n      r--;\n    }\n  }\n  return water;\n}`,
       python: `def trap(height: list[int]) -> int:\n    l, r = 0, len(height) - 1\n    l_max = r_max = water = 0\n    while l < r:\n        if height[l] < height[r]:\n            l_max = max(l_max, height[l])\n            water += l_max - height[l]\n            l += 1\n        else:\n            r_max = max(r_max, height[r])\n            water += r_max - height[r]\n            r -= 1\n    return water\n`,
+      c: `int trap(int* height, int heightSize) {\n    int l = 0;\n    int r = heightSize - 1;\n    int lMax = 0;\n    int rMax = 0;\n    int water = 0;\n    while (l < r) {\n        if (height[l] < height[r]) {\n            if (height[l] > lMax) lMax = height[l];\n            water += lMax - height[l];\n            l++;\n        } else {\n            if (height[r] > rMax) rMax = height[r];\n            water += rMax - height[r];\n            r--;\n        }\n    }\n    return water;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int trap(vector<int>& height) {\n        int l = 0;\n        int r = (int)height.size() - 1;\n        int lMax = 0;\n        int rMax = 0;\n        int water = 0;\n        while (l < r) {\n            if (height[l] < height[r]) {\n                lMax = max(lMax, height[l]);\n                water += lMax - height[l];\n                l++;\n            } else {\n                rMax = max(rMax, height[r]);\n                water += rMax - height[r];\n                r--;\n            }\n        }\n        return water;\n    }\n};`,
+      java: `class Solution {\n    public int trap(int[] height) {\n        int l = 0;\n        int r = height.length - 1;\n        int lMax = 0;\n        int rMax = 0;\n        int water = 0;\n        while (l < r) {\n            if (height[l] < height[r]) {\n                lMax = Math.max(lMax, height[l]);\n                water += lMax - height[l];\n                l++;\n            } else {\n                rMax = Math.max(rMax, height[r]);\n                water += rMax - height[r];\n                r--;\n            }\n        }\n        return water;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Two pointers',
+      steps: [
+        'Water above a bar is held in by a wall on each side. The lower of the two walls sets the water level.',
+        'Put one pointer at each end, and remember the tallest bar seen from each side.',
+        'Always work on the pointer at the lower bar. The other side already has a bar that is at least as tall, so the wall on this side is the one that sets the level.',
+        'Add the gap between that wall and the bar. Then move the pointer inwards and repeat until the two meet.',
+      ],
+      time: { order: 'O(n)', reason: 'Every step moves one pointer inwards, so each bar is visited once.' },
+      space: { order: 'O(1)', reason: 'Only the two pointers, the two walls and the total are stored.' },
     },
     tests: [
       {
@@ -721,6 +832,20 @@ export const PUZZLES_PART_2: Puzzle[] = [
       javascript: `function findMedianSortedArrays(nums1, nums2) {\n  let A = nums1, B = nums2;\n  if (A.length > B.length) [A, B] = [B, A];\n  const m = A.length, n = B.length, half = Math.floor((m + n + 1) / 2);\n  let lo = 0, hi = m;\n  while (lo <= hi) {\n    const i = (lo + hi) >> 1;\n    const j = half - i;\n    const aL = i > 0 ? A[i - 1] : -Infinity;\n    const aR = i < m ? A[i] : Infinity;\n    const bL = j > 0 ? B[j - 1] : -Infinity;\n    const bR = j < n ? B[j] : Infinity;\n    if (aL <= bR && bL <= aR) {\n      if ((m + n) % 2 === 1) return Math.max(aL, bL);\n      return (Math.max(aL, bL) + Math.min(aR, bR)) / 2;\n    }\n    if (aL > bR) hi = i - 1;\n    else lo = i + 1;\n  }\n  return 0;\n}`,
       typescript: `function findMedianSortedArrays(nums1: number[], nums2: number[]): number {\n  let A = nums1, B = nums2;\n  if (A.length > B.length) [A, B] = [B, A];\n  const m = A.length, n = B.length, half = Math.floor((m + n + 1) / 2);\n  let lo = 0, hi = m;\n  while (lo <= hi) {\n    const i = (lo + hi) >> 1;\n    const j = half - i;\n    const aL = i > 0 ? A[i - 1] : -Infinity;\n    const aR = i < m ? A[i] : Infinity;\n    const bL = j > 0 ? B[j - 1] : -Infinity;\n    const bR = j < n ? B[j] : Infinity;\n    if (aL <= bR && bL <= aR) {\n      if ((m + n) % 2 === 1) return Math.max(aL, bL);\n      return (Math.max(aL, bL) + Math.min(aR, bR)) / 2;\n    }\n    if (aL > bR) hi = i - 1;\n    else lo = i + 1;\n  }\n  return 0;\n}`,
       python: `def find_median_sorted_arrays(nums1: list[int], nums2: list[int]) -> float:\n    A, B = (nums1, nums2) if len(nums1) <= len(nums2) else (nums2, nums1)\n    m, n = len(A), len(B)\n    half = (m + n + 1) // 2\n    lo, hi = 0, m\n    while lo <= hi:\n        i = (lo + hi) // 2\n        j = half - i\n        aL = A[i - 1] if i > 0 else float('-inf')\n        aR = A[i] if i < m else float('inf')\n        bL = B[j - 1] if j > 0 else float('-inf')\n        bR = B[j] if j < n else float('inf')\n        if aL <= bR and bL <= aR:\n            if (m + n) % 2 == 1:\n                return float(max(aL, bL))\n            return (max(aL, bL) + min(aR, bR)) / 2.0\n        elif aL > bR:\n            hi = i - 1\n        else:\n            lo = i + 1\n    return 0.0\n`,
+      c: `#include <limits.h>\n\ndouble findMedianSortedArrays(int* nums1, int nums1Size, int* nums2, int nums2Size) {\n    if (nums1Size > nums2Size) {\n        return findMedianSortedArrays(nums2, nums2Size, nums1, nums1Size);\n    }\n    int m = nums1Size;\n    int n = nums2Size;\n    int half = (m + n + 1) / 2;\n    int lo = 0;\n    int hi = m;\n    while (lo <= hi) {\n        int i = (lo + hi) / 2;\n        int j = half - i;\n        int aLeft = i > 0 ? nums1[i - 1] : INT_MIN;\n        int aRight = i < m ? nums1[i] : INT_MAX;\n        int bLeft = j > 0 ? nums2[j - 1] : INT_MIN;\n        int bRight = j < n ? nums2[j] : INT_MAX;\n        if (aLeft <= bRight && bLeft <= aRight) {\n            double left = aLeft > bLeft ? aLeft : bLeft;\n            if ((m + n) % 2 == 1) return left;\n            double right = aRight < bRight ? aRight : bRight;\n            return (left + right) / 2;\n        }\n        if (aLeft > bRight) hi = i - 1;\n        else lo = i + 1;\n    }\n    return 0;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {\n        if (nums1.size() > nums2.size()) return findMedianSortedArrays(nums2, nums1);\n        int m = nums1.size();\n        int n = nums2.size();\n        int half = (m + n + 1) / 2;\n        int lo = 0;\n        int hi = m;\n        while (lo <= hi) {\n            int i = (lo + hi) / 2;\n            int j = half - i;\n            int aLeft = i > 0 ? nums1[i - 1] : INT_MIN;\n            int aRight = i < m ? nums1[i] : INT_MAX;\n            int bLeft = j > 0 ? nums2[j - 1] : INT_MIN;\n            int bRight = j < n ? nums2[j] : INT_MAX;\n            if (aLeft <= bRight && bLeft <= aRight) {\n                double left = max(aLeft, bLeft);\n                if ((m + n) % 2 == 1) return left;\n                double right = min(aRight, bRight);\n                return (left + right) / 2;\n            }\n            if (aLeft > bRight) hi = i - 1;\n            else lo = i + 1;\n        }\n        return 0;\n    }\n};`,
+      java: `class Solution {\n    public double findMedianSortedArrays(int[] nums1, int[] nums2) {\n        if (nums1.length > nums2.length) return findMedianSortedArrays(nums2, nums1);\n        int m = nums1.length;\n        int n = nums2.length;\n        int half = (m + n + 1) / 2;\n        int lo = 0;\n        int hi = m;\n        while (lo <= hi) {\n            int i = (lo + hi) / 2;\n            int j = half - i;\n            int aLeft = i > 0 ? nums1[i - 1] : Integer.MIN_VALUE;\n            int aRight = i < m ? nums1[i] : Integer.MAX_VALUE;\n            int bLeft = j > 0 ? nums2[j - 1] : Integer.MIN_VALUE;\n            int bRight = j < n ? nums2[j] : Integer.MAX_VALUE;\n            if (aLeft <= bRight && bLeft <= aRight) {\n                double left = Math.max(aLeft, bLeft);\n                if ((m + n) % 2 == 1) return left;\n                double right = Math.min(aRight, bRight);\n                return (left + right) / 2;\n            }\n            if (aLeft > bRight) hi = i - 1;\n            else lo = i + 1;\n        }\n        return 0;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Binary search for the split',
+      steps: [
+        'The median divides all the numbers into a lower half and an upper half. The task is to find where that divide cuts each array.',
+        'Binary search for the cut in the shorter array. The cut in the other array follows from it, because the lower half must hold half of all the numbers.',
+        'The cut is right when nothing in the lower half is larger than anything in the upper half. Comparing the two numbers beside each cut is enough to check this. If it is wrong, move the cut left or right.',
+        'If the total count is odd, the median is the largest number in the lower half. If it is even, average that number with the smallest number in the upper half.',
+      ],
+      time: { order: 'O(log min(m, n))', reason: 'The search halves the shorter array each time. The lengths of the two arrays are `m` and `n`.' },
+      space: { order: 'O(1)', reason: 'Only a few indices and values are stored.' },
     },
     tests: [
       {

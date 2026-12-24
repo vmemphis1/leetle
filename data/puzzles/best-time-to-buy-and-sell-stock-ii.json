@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function maxProfit(prices) {\n  let total=0;\n  for(let i=1;i<prices.length;i++) total+=Math.max(0,prices[i]-prices[i-1]);\n  return total;\n}",
     "typescript": "function maxProfit(prices: number[]): number {\n  let total=0;\n  for(let i=1;i<prices.length;i++) total+=Math.max(0,prices[i]-prices[i-1]);\n  return total;\n}",
-    "python": "def max_profit(prices):\n    return sum(max(0,b-a) for a,b in zip(prices,prices[1:]))\n"
+    "python": "def max_profit(prices):\n    total = 0\n    for i in range(1, len(prices)):\n        total += max(0, prices[i] - prices[i - 1])\n    return total\n",
+    "c": "int maxProfit(int* prices, int pricesSize) {\n    int total = 0;\n    for (int i = 1; i < pricesSize; i++) {\n        if (prices[i] > prices[i - 1]) total += prices[i] - prices[i - 1];\n    }\n    return total;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int maxProfit(vector<int>& prices) {\n        int total = 0;\n        for (int i = 1; i < (int)prices.size(); i++) {\n            total += max(0, prices[i] - prices[i - 1]);\n        }\n        return total;\n    }\n};",
+    "java": "class Solution {\n    public int maxProfit(int[] prices) {\n        int total = 0;\n        for (int i = 1; i < prices.length; i++) {\n            total += Math.max(0, prices[i] - prices[i - 1]);\n        }\n        return total;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Collect every daily rise",
+    "steps": [
+      "You can trade as often as you like, so a long climb in price is worth the same as the sum of its daily rises.",
+      "Compare each price with the price from the day before. If it went up, add the difference to the profit.",
+      "If it fell or stayed the same, add nothing. On those days you would not have held a share.",
+      "No plan can beat this, because it earns every rise and avoids every fall."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "One pass over the prices, with constant work for each day."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the total profit is stored."
+    }
   },
   "tests": [
     {

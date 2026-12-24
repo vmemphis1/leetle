@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { PUZZLES } from '../data/puzzles';
 import { evaluateTestResults } from '../engine/evaluator';
 import { transpileTypeScript } from '../engine/runner';
-import type { Puzzle, RawTestExecution } from '../types';
+import { LANGUAGES, type Puzzle, type RawTestExecution } from '../types';
 import {
   type DailyPuzzleFeed,
   getDailyNumber,
@@ -25,6 +25,7 @@ import {
   parseFirestoreProgressId,
   toFirestoreProgressId,
 } from '../lib/cloudSync';
+import { explanationErrors } from '../../scripts/fetch-daily-leetcode.mjs';
 
 function executeJsSync(code: string, puzzle: Puzzle): RawTestExecution[] {
   const factory = new Function(
@@ -93,6 +94,13 @@ describe('Puzzle Bank Integrity (all 18 puzzles × 3 languages × 5 tests)', () 
       expect(p.tests).toHaveLength(5);
       expect(p.tests.filter((t) => !t.hidden)).toHaveLength(2);
       expect(p.tests.filter((t) => t.hidden)).toHaveLength(3);
+    }
+  });
+
+  it('has a solution in all six languages and an explanation for every puzzle', () => {
+    for (const p of PUZZLES) {
+      expect(LANGUAGES.filter((lang) => !p.referenceSolution[lang]), p.slug).toEqual([]);
+      expect(explanationErrors(p.explanation), p.slug).toEqual([]);
     }
   });
 

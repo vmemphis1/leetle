@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function numberOfArithmeticSlices(nums) {\n  let total=0, end=0;\n  for(let i=2;i<nums.length;i++) {\n    end=nums[i]+nums[i-2]===2*nums[i-1] ? end+1 : 0;\n    total+=end;\n  }\n  return total;\n}",
     "typescript": "function numberOfArithmeticSlices(nums: number[]): number {\n  let total=0, end=0;\n  for(let i=2;i<nums.length;i++) {\n    end=nums[i]+nums[i-2]===2*nums[i-1] ? end+1 : 0;\n    total+=end;\n  }\n  return total;\n}",
-    "python": "def number_of_arithmetic_slices(nums):\n    total = end = 0\n    for a,b,c in zip(nums,nums[1:],nums[2:]):\n        end = end+1 if b-a==c-b else 0\n        total += end\n    return total\n"
+    "python": "def number_of_arithmetic_slices(nums):\n    total = end = 0\n    for i in range(2, len(nums)):\n        end = end + 1 if nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] else 0\n        total += end\n    return total\n",
+    "c": "int numberOfArithmeticSlices(int* nums, int numsSize) {\n    int total = 0;\n    int end = 0;\n    for (int i = 2; i < numsSize; i++) {\n        end = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? end + 1 : 0;\n        total += end;\n    }\n    return total;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int numberOfArithmeticSlices(vector<int>& nums) {\n        int total = 0;\n        int end = 0;\n        for (int i = 2; i < (int)nums.size(); i++) {\n            end = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? end + 1 : 0;\n            total += end;\n        }\n        return total;\n    }\n};",
+    "java": "class Solution {\n    public int numberOfArithmeticSlices(int[] nums) {\n        int total = 0;\n        int end = 0;\n        for (int i = 2; i < nums.length; i++) {\n            end = nums[i] - nums[i - 1] == nums[i - 1] - nums[i - 2] ? end + 1 : 0;\n            total += end;\n        }\n        return total;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Count slices by where they end",
+    "steps": [
+      "For each number, count the slices that end exactly there. The total is the sum of these counts.",
+      "Compare the gap before the current number with the gap before the previous one.",
+      "If the gaps match, every slice that ended at the previous number can grow by one more. The latest three numbers also make one new slice. So the count goes up by one.",
+      "If the gaps differ, no slice can end here and the count goes back to `0`."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "One pass, with constant work for each number."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only the current count and the total are stored."
+    }
   },
   "tests": [
     {

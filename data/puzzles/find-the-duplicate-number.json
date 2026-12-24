@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function findDuplicate(nums) {\n  let lo=1, hi=nums.length-1;\n  while(lo<hi) {\n    const mid=Math.floor((lo+hi)/2);\n    let count=0;\n    for(const x of nums) if(x<=mid) count++;\n    if(count>mid) hi=mid; else lo=mid+1;\n  }\n  return lo;\n}",
     "typescript": "function findDuplicate(nums: number[]): number {\n  let lo=1, hi=nums.length-1;\n  while(lo<hi) {\n    const mid=Math.floor((lo+hi)/2);\n    let count=0;\n    for(const x of nums) if(x<=mid) count++;\n    if(count>mid) hi=mid; else lo=mid+1;\n  }\n  return lo;\n}",
-    "python": "def find_duplicate(nums):\n    lo,hi = 1,len(nums)-1\n    while lo<hi:\n        mid = (lo+hi)//2\n        if sum(x<=mid for x in nums)>mid: hi=mid\n        else: lo=mid+1\n    return lo\n"
+    "python": "def find_duplicate(nums):\n    lo,hi = 1,len(nums)-1\n    while lo<hi:\n        mid = (lo+hi)//2\n        if sum(x<=mid for x in nums)>mid: hi=mid\n        else: lo=mid+1\n    return lo\n",
+    "c": "int findDuplicate(int* nums, int numsSize) {\n    int lo = 1;\n    int hi = numsSize - 1;\n    while (lo < hi) {\n        int mid = lo + (hi - lo) / 2;\n        int count = 0;\n        for (int i = 0; i < numsSize; i++) {\n            if (nums[i] <= mid) count++;\n        }\n        if (count > mid) hi = mid;\n        else lo = mid + 1;\n    }\n    return lo;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int findDuplicate(vector<int>& nums) {\n        int lo = 1;\n        int hi = nums.size() - 1;\n        while (lo < hi) {\n            int mid = lo + (hi - lo) / 2;\n            int count = 0;\n            for (int num : nums) {\n                if (num <= mid) count++;\n            }\n            if (count > mid) hi = mid;\n            else lo = mid + 1;\n        }\n        return lo;\n    }\n};",
+    "java": "class Solution {\n    public int findDuplicate(int[] nums) {\n        int lo = 1;\n        int hi = nums.length - 1;\n        while (lo < hi) {\n            int mid = lo + (hi - lo) / 2;\n            int count = 0;\n            for (int num : nums) {\n                if (num <= mid) count++;\n            }\n            if (count > mid) hi = mid;\n            else lo = mid + 1;\n        }\n        return lo;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Binary search on the value",
+    "steps": [
+      "The answer is a value from `1` to `n`. Search that range of values and leave the array as it is.",
+      "Take the middle value and count how many numbers in the array are not larger than it.",
+      "If there were no duplicate among those values, the count could not be more than the middle value. A bigger count means the duplicate is in the lower half.",
+      "Otherwise it is in the upper half. Keep halving the range until one value is left."
+    ],
+    "time": {
+      "order": "O(n log n)",
+      "reason": "There are about `log n` rounds, and each one reads the whole array."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only a few counters are stored and the array is never changed."
+    }
   },
   "tests": [
     {

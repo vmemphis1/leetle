@@ -28,6 +28,13 @@ describe('compiled language adapters', () => {
     expect(starterFor(PUZZLES.at(-1)!, 'java')).toContain('double findMedianSortedArrays');
   });
 
+  it('supplies its own headers and std names when a player removes the starter lines', () => {
+    const [puzzle] = PUZZLES;
+    expect(buildProgram(puzzle, 'c', 'CODE')).toMatch(/^#include <stdbool\.h>[^]*#line 1\nCODE\n/);
+    expect(buildProgram(puzzle, 'cpp', 'CODE')).toMatch(/^#include <vector>[^]*#line 1\nCODE\nusing namespace std;\nint main/);
+    expect(buildProgram(puzzle, 'java', 'CODE')).toMatch(/^CODE\n/);
+  });
+
   it('separates console logs and decodes nested strings without losing Unicode', () => {
     const puzzle = PUZZLES.find(p => p.id === 'group-anagrams')!;
     for (const lang of ['java', 'cpp', 'c'] as const) {

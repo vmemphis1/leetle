@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function largestRectangleArea(heights) {\n  const stack=[-1], h=[...heights,0];\n  let best=0;\n  for(let i=0;i<h.length;i++) {\n    while(stack.length>1 && h[stack[stack.length-1]]>h[i]) {\n      const height=h[stack[stack.length-1]];\n      stack.pop();\n      best=Math.max(best,height*(i-stack[stack.length-1]-1));\n    }\n    stack.push(i);\n  }\n  return best;\n}",
     "typescript": "function largestRectangleArea(heights: number[]): number {\n  const stack=[-1], h=[...heights,0];\n  let best=0;\n  for(let i=0;i<h.length;i++) {\n    while(stack.length>1 && h[stack[stack.length-1]]>h[i]) {\n      const height=h[stack[stack.length-1]];\n      stack.pop();\n      best=Math.max(best,height*(i-stack[stack.length-1]-1));\n    }\n    stack.push(i);\n  }\n  return best;\n}",
-    "python": "def largest_rectangle_area(heights):\n    stack = [-1]\n    best = 0\n    for i,x in enumerate(heights+[0]):\n        while len(stack)>1 and heights[stack[-1]]>x:\n            best = max(best,heights[stack.pop()]*(i-stack[-1]-1))\n        stack.append(i)\n    return best\n"
+    "python": "def largest_rectangle_area(heights):\n    stack = [-1]\n    best = 0\n    for i,x in enumerate(heights+[0]):\n        while len(stack)>1 and heights[stack[-1]]>x:\n            best = max(best,heights[stack.pop()]*(i-stack[-1]-1))\n        stack.append(i)\n    return best\n",
+    "c": "#include <stdlib.h>\n\nint largestRectangleArea(int* heights, int heightsSize) {\n    int* stack = malloc((heightsSize + 1) * sizeof(int));\n    int top = 0;\n    int best = 0;\n    for (int i = 0; i <= heightsSize; i++) {\n        int height = i < heightsSize ? heights[i] : 0;\n        while (top > 0 && heights[stack[top - 1]] > height) {\n            int bar = heights[stack[--top]];\n            int left = top > 0 ? stack[top - 1] : -1;\n            int area = bar * (i - left - 1);\n            if (area > best) best = area;\n        }\n        stack[top++] = i;\n    }\n    free(stack);\n    return best;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int largestRectangleArea(vector<int>& heights) {\n        int n = heights.size();\n        stack<int> bars;\n        int best = 0;\n        for (int i = 0; i <= n; i++) {\n            int height = i < n ? heights[i] : 0;\n            while (!bars.empty() && heights[bars.top()] > height) {\n                int bar = heights[bars.top()];\n                bars.pop();\n                int left = bars.empty() ? -1 : bars.top();\n                best = max(best, bar * (i - left - 1));\n            }\n            bars.push(i);\n        }\n        return best;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int largestRectangleArea(int[] heights) {\n        int n = heights.length;\n        Deque<Integer> bars = new ArrayDeque<>();\n        int best = 0;\n        for (int i = 0; i <= n; i++) {\n            int height = i < n ? heights[i] : 0;\n            while (!bars.isEmpty() && heights[bars.peek()] > height) {\n                int bar = heights[bars.pop()];\n                int left = bars.isEmpty() ? -1 : bars.peek();\n                best = Math.max(best, bar * (i - left - 1));\n            }\n            bars.push(i);\n        }\n        return best;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Stack of rising bars",
+    "steps": [
+      "The largest rectangle is exactly as tall as one of the bars. For each bar, you need to know how far it can stretch before a shorter bar stops it on each side.",
+      "Go from left to right and keep a stack of bars that never get shorter. While the bars keep rising, just push them.",
+      "When a shorter bar arrives, pop every taller bar. The new bar is where each popped bar stops on the right, and the bar left on top of the stack is where it stops on the left. That gives its area.",
+      "Treat the end of the chart as a bar of height `0`, so that every bar is measured in the end."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "Each bar is pushed once and popped at most once."
+    },
+    "space": {
+      "order": "O(n)",
+      "reason": "If the bars only rise, they are all on the stack at the same time."
+    }
   },
   "tests": [
     {

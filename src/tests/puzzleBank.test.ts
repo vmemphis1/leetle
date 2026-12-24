@@ -2,15 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { GameUnavailableError } from '../../scripts/play-puzzle.mjs';
 import { openBank, targets } from '../../scripts/puzzle-bank.mjs';
-import { replenish, syncDaily, validateAndVerifyPuzzle } from '../../scripts/fetch-daily-leetcode.mjs';
+import { finishPuzzle, replenish, syncDaily } from '../../scripts/fetch-daily-leetcode.mjs';
 
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
-it('keeps the reserve verified, unique, within quota and separate from history', () => {
+// Stands in for the real game, which `npm run verify:puzzles` covers.
+const play = vi.fn();
+beforeEach(() => void play.mockReset().mockResolvedValue([]));
+
+it('keeps the reserve verified, unique, within quota and separate from history', async () => {
   const queue = read('data/reserve.json');
-  const bank = openBank(process.cwd(), validateAndVerifyPuzzle);
-  const stock = bank.inventory();
+  const bank = openBank(process.cwd(), (puzzle: unknown) => finishPuzzle(puzzle, play));
+  const stock = await bank.inventory();
   expect(stock.map(p => p.slug)).toEqual(queue);
   for (const [difficulty, count] of Object.entries(targets)) {
     expect(stock.filter(p => p.difficulty === difficulty).length).toBeLessThanOrEqual(count);
@@ -24,7 +29,7 @@ describe('daily puzzle bank', () => {
   let root: string;
   const date = '2026-12-19';
   const request = vi.fn();
-  const bank = () => openBank(root, validateAndVerifyPuzzle);
+  const bank = () => openBank(root, (candidate: unknown) => finishPuzzle(candidate, play));
   const save = (path: string, data: unknown) => writeFileSync(join(root, path), JSON.stringify(data));
   const load = (path: string) => read(join(root, path));
   const puzzle = read('data/puzzles/contains-duplicate.json');
@@ -33,7 +38,14 @@ describe('daily puzzle bank', () => {
     questionFrontendId: '217', content: puzzle.description, topicTags: [], codeSnippets: [],
     metaData: JSON.stringify({ name: 'containsDuplicate', params: [{ name: 'nums', type: 'integer[]' }], return: { type: 'boolean' } }),
   };
-  const daily = () => Response.json({ data: { activeDailyCodingChallengeQuestion: { date, question } } });
+  const other = { ...question, titleSlug: 'other' };
+  const daily = (today = question) => Response.json({ data: { activeDailyCodingChallengeQuestion: { date, question: today } } });
+  const gemini = (value: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] });
+  // A new puzzle takes three answers: the first draft, a brute-force solver, then everything else.
+  const { explanation, referenceSolution: { javascript, typescript, python, ...compiled }, ...rest } = puzzle;
+  const draft = { ...rest, referenceSolution: { javascript, typescript, python } };
+  const solver = { python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)' };
+  const finishing = { ...compiled, explanation };
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'leetle-test-'));
@@ -82,24 +94,94 @@ describe('daily puzzle bank', () => {
     expect(load('data/history.json')[date]).toBe('jump-game');
   });
 
-  it('retains history and cache beyond the 60-day public window', () => {
+  it('retains history and cache beyond the 60-day public window', async () => {
     const store = bank();
-    for (let i = 1; i <= 61; i++) store.publish(new Date(Date.UTC(2027, 0, i)).toISOString().slice(0, 10), puzzle);
+    const verified = await store.cached(puzzle.slug);
+    for (let i = 1; i <= 61; i++) store.publish(new Date(Date.UTC(2027, 0, i)).toISOString().slice(0, 10), verified);
     expect(Object.keys(load('public/daily-puzzles.json').byDate)).toHaveLength(60);
     expect(bank().hasDate('2027-01-01')).toBe(true);
-    expect(bank().cached(puzzle.slug)).toEqual(puzzle);
+    expect(await bank().cached(puzzle.slug)).toEqual(puzzle);
   });
 
   it('saves verified refills even if a later page fails, without publishing', async () => {
-    const candidate = { ...question, titleSlug: 'other' };
-    const response = (value: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] });
-    request.mockResolvedValueOnce(Response.json({ data: { problemsetQuestionList: { questions: [candidate] } } }))
-      .mockResolvedValueOnce(Response.json({ data: { question: candidate } }))
-      .mockResolvedValueOnce(response(puzzle))
-      .mockResolvedValueOnce(response({ python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)' }))
+    request.mockResolvedValueOnce(Response.json({ data: { problemsetQuestionList: { questions: [other] } } }))
+      .mockResolvedValueOnce(Response.json({ data: { question: other } }))
+      .mockResolvedValueOnce(gemini(draft))
+      .mockResolvedValueOnce(gemini(solver))
+      .mockResolvedValueOnce(gemini(finishing))
       .mockRejectedValue(new Error('offline'));
     await expect(replenish(bank(), date)).rejects.toThrow('offline');
     expect(load('data/reserve.json')).toEqual([puzzle.slug, 'other']);
+    expect(load('data/puzzles/other.json')).toEqual({ ...puzzle, id: 'other', slug: 'other' });
     expect(load('public/daily-puzzles.json').byDate).toEqual({});
+  });
+
+  it('refuses to publish or stock a puzzle that was not verified in this run', async () => {
+    const store = bank();
+    expect(() => store.publish(date, puzzle)).toThrow('has not been verified');
+    expect(() => store.stock([puzzle])).toThrow('has not been verified');
+    await store.cached(puzzle.slug);
+    expect(() => store.publish(date, structuredClone(puzzle))).toThrow('has not been verified');
+    expect(load('public/daily-puzzles.json').byDate).toEqual({});
+  });
+
+  it('turns to the reserve when the official daily fails in one of the six languages', async () => {
+    play.mockImplementation(async ({ slug }) => slug === 'other' ? ['Java failed t1'] : []);
+    request.mockResolvedValueOnce(daily(other))
+      .mockResolvedValueOnce(gemini(draft))
+      .mockResolvedValueOnce(gemini(solver))
+      .mockImplementation(async () => gemini(finishing));
+    await syncDaily(bank(), {}, date);
+    expect(load('data/history.json')).toEqual({ [date]: puzzle.slug });
+    expect(load('public/daily-puzzles.json').byDate[date]).toEqual(puzzle);
+  });
+
+  it.each([
+    ['the official daily', daily],
+    ['a reserve puzzle', () => Promise.reject(new Error('offline'))],
+  ])('publishes nothing and keeps the reserve when the game breaks while checking %s', async (_, response) => {
+    request.mockImplementationOnce(async () => response());
+    play.mockRejectedValue(new GameUnavailableError('no browser'));
+    await expect(syncDaily(bank(), {}, date)).rejects.toThrow('no browser');
+    await expect(replenish(bank(), date)).rejects.toThrow('no browser');
+    expect(load('data/reserve.json')).toEqual([puzzle.slug]);
+    expect(load('data/history.json')).toEqual({});
+    expect(load('public/daily-puzzles.json').byDate).toEqual({});
+  });
+
+  it('uses the reserve when the game recovers after a failed check', async () => {
+    request.mockResolvedValueOnce(daily());
+    play.mockRejectedValueOnce(new GameUnavailableError('download failed'));
+    await syncDaily(bank(), {}, date);
+    expect(load('data/history.json')).toEqual({ [date]: puzzle.slug });
+  });
+
+  it('does not look for live alternatives while the game is broken', async () => {
+    save('data/reserve.json', []);
+    request.mockResolvedValueOnce(daily()).mockRejectedValue(new Error('kept going'));
+    play.mockRejectedValue(new GameUnavailableError('no browser'));
+    await expect(syncDaily(bank(), {}, date)).rejects.toThrow('no browser');
+  });
+
+  it('stops a refill as soon as the game breaks', async () => {
+    play.mockImplementation(async ({ slug }) => {
+      if (slug === 'other') throw new GameUnavailableError('no browser');
+      return [];
+    });
+    request.mockResolvedValueOnce(Response.json({ data: { problemsetQuestionList: { questions: [other] } } }))
+      .mockResolvedValueOnce(Response.json({ data: { question: other } }))
+      .mockResolvedValueOnce(gemini(draft))
+      .mockResolvedValueOnce(gemini(solver))
+      .mockRejectedValue(new Error('kept going'));
+    await expect(replenish(bank(), date)).rejects.toThrow('no browser');
+    expect(load('data/reserve.json')).toEqual([puzzle.slug]);
+  });
+
+  it('completes older stored puzzles and saves the result', async () => {
+    save('data/puzzles/contains-duplicate.json', draft);
+    request.mockResolvedValueOnce(gemini(finishing)).mockRejectedValue(new Error('offline'));
+    await expect(replenish(bank(), date)).rejects.toThrow('offline');
+    expect(load('data/puzzles/contains-duplicate.json')).toEqual(puzzle);
+    expect(load('data/reserve.json')).toEqual([puzzle.slug]);
   });
 });

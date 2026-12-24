@@ -41,7 +41,27 @@
   "referenceSolution": {
     "javascript": "function numIslands(grid) {\n  if (!grid || grid.length === 0) return 0;\n  let rows = grid.length, cols = grid[0].length, count = 0;\n  function dfs(r, c) {\n    if (r < 0 || c < 0 || r >= rows || c >= cols || grid[r][c] === '0') return;\n    grid[r][c] = '0';\n    dfs(r - 1, c);\n    dfs(r + 1, c);\n    dfs(r, c - 1);\n    dfs(r, c + 1);\n  }\n  for (let r = 0; r < rows; r++) {\n    for (let c = 0; c < cols; c++) {\n      if (grid[r][c] === '1') {\n        count++;\n        dfs(r, c);\n      }\n    }\n  }\n  return count;\n}",
     "typescript": "function numIslands(grid: string[][]): number {\n  if (!grid || grid.length === 0) return 0;\n  let rows = grid.length, cols = grid[0].length, count = 0;\n  function dfs(r: number, c: number): void {\n    if (r < 0 || c < 0 || r >= rows || c >= cols || grid[r][c] === '0') return;\n    grid[r][c] = '0';\n    dfs(r - 1, c);\n    dfs(r + 1, c);\n    dfs(r, c - 1);\n    dfs(r, c + 1);\n  }\n  for (let r = 0; r < rows; r++) {\n    for (let c = 0; c < cols; c++) {\n      if (grid[r][c] === '1') {\n        count++;\n        dfs(r, c);\n      }\n    }\n  }\n  return count;\n}",
-    "python": "def num_islands(grid: List[List[str]]) -> int:\n    if not grid:\n        return 0\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    def dfs(r, c):\n        if r < 0 or c < 0 or r >= rows or c >= cols or grid[r][c] == '0':\n            return\n        grid[r][c] = '0'\n        dfs(r-1, c)\n        dfs(r+1, c)\n        dfs(r, c-1)\n        dfs(r, c+1)\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                count += 1\n                dfs(r, c)\n    return count\n"
+    "python": "def num_islands(grid: List[List[str]]) -> int:\n    if not grid:\n        return 0\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    def dfs(r, c):\n        if r < 0 or c < 0 or r >= rows or c >= cols or grid[r][c] == '0':\n            return\n        grid[r][c] = '0'\n        dfs(r-1, c)\n        dfs(r+1, c)\n        dfs(r, c-1)\n        dfs(r, c+1)\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                count += 1\n                dfs(r, c)\n    return count\n",
+    "c": "static void sink(char*** grid, int rows, int cols, int r, int c) {\n    if (r < 0 || c < 0 || r >= rows || c >= cols || grid[r][c][0] == '0') return;\n    grid[r][c] = \"0\";\n    sink(grid, rows, cols, r - 1, c);\n    sink(grid, rows, cols, r + 1, c);\n    sink(grid, rows, cols, r, c - 1);\n    sink(grid, rows, cols, r, c + 1);\n}\n\nint numIslands(char*** grid, int gridSize, int* gridColSize) {\n    int count = 0;\n    for (int r = 0; r < gridSize; r++) {\n        for (int c = 0; c < gridColSize[r]; c++) {\n            if (grid[r][c][0] == '1') {\n                count++;\n                sink(grid, gridSize, gridColSize[r], r, c);\n            }\n        }\n    }\n    return count;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\n    void sink(vector<vector<string>>& grid, int r, int c) {\n        if (r < 0 || c < 0 || r >= (int)grid.size() || c >= (int)grid[0].size() || grid[r][c] == \"0\") return;\n        grid[r][c] = \"0\";\n        sink(grid, r - 1, c);\n        sink(grid, r + 1, c);\n        sink(grid, r, c - 1);\n        sink(grid, r, c + 1);\n    }\n\npublic:\n    int numIslands(vector<vector<string>>& grid) {\n        int count = 0;\n        for (int r = 0; r < (int)grid.size(); r++) {\n            for (int c = 0; c < (int)grid[0].size(); c++) {\n                if (grid[r][c] == \"1\") {\n                    count++;\n                    sink(grid, r, c);\n                }\n            }\n        }\n        return count;\n    }\n};",
+    "java": "class Solution {\n    private void sink(String[][] grid, int r, int c) {\n        if (r < 0 || c < 0 || r >= grid.length || c >= grid[0].length || grid[r][c].equals(\"0\")) return;\n        grid[r][c] = \"0\";\n        sink(grid, r - 1, c);\n        sink(grid, r + 1, c);\n        sink(grid, r, c - 1);\n        sink(grid, r, c + 1);\n    }\n\n    public int numIslands(String[][] grid) {\n        int count = 0;\n        for (int r = 0; r < grid.length; r++) {\n            for (int c = 0; c < grid[0].length; c++) {\n                if (grid[r][c].equals(\"1\")) {\n                    count++;\n                    sink(grid, r, c);\n                }\n            }\n        }\n        return count;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Depth-first search",
+    "steps": [
+      "Scan the grid one cell at a time.",
+      "When you find a `1`, you have found a new island. Add one to the count.",
+      "Sink the whole island straight away. Change the cell to `0`, then do the same to every piece of land that touches it above, below, left or right.",
+      "The island is now gone, so the rest of the scan cannot count it again."
+    ],
+    "time": {
+      "order": "O(m · n)",
+      "reason": "Every cell is sunk at most once and checked only a few times."
+    },
+    "space": {
+      "order": "O(m · n)",
+      "reason": "If the whole grid is land, the chain of recursive calls can grow as long as the number of cells."
+    }
   },
   "tests": [
     {

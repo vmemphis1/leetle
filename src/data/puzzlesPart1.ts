@@ -33,6 +33,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}`,
       typescript: `function twoSum(nums: number[], target: number): number[] {\n  const seen = new Map<number, number>();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    const prev = seen.get(need);\n    if (prev !== undefined) return [prev, i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}`,
       python: `def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        need = target - num\n        if need in seen:\n            return [seen[need], i]\n        seen[num] = i\n    return []\n`,
+      c: `#include <stdlib.h>\n#include <string.h>\n\n// Returns the slot that holds value, or the empty slot where it belongs.\nstatic int findSlot(int* table, int size, int* nums, int value) {\n    int slot = (unsigned)value % size;\n    while (table[slot] != -1 && nums[table[slot]] != value) {\n        slot = (slot + 1) % size;\n    }\n    return slot;\n}\n\nint* twoSum(int* nums, int numsSize, int target, int* returnSize) {\n    // A small hash map. Each slot stores an index into nums, or -1 when empty.\n    int size = 2 * numsSize + 1;\n    int* table = malloc(size * sizeof(int));\n    memset(table, -1, size * sizeof(int));\n    int* answer = malloc(2 * sizeof(int));\n    *returnSize = 0;\n    for (int i = 0; i < numsSize; i++) {\n        int match = table[findSlot(table, size, nums, target - nums[i])];\n        if (match != -1) {\n            answer[0] = match;\n            answer[1] = i;\n            *returnSize = 2;\n            break;\n        }\n        table[findSlot(table, size, nums, nums[i])] = i;\n    }\n    free(table);\n    return answer;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        unordered_map<int, int> seen;\n        for (int i = 0; i < (int)nums.size(); i++) {\n            auto match = seen.find(target - nums[i]);\n            if (match != seen.end()) return {match->second, i};\n            seen[nums[i]] = i;\n        }\n        return {};\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int[] twoSum(int[] nums, int target) {\n        Map<Integer, Integer> seen = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            Integer match = seen.get(target - nums[i]);\n            if (match != null) return new int[] {match, i};\n            seen.put(nums[i], i);\n        }\n        return new int[0];\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Hash map lookup',
+      steps: [
+        'Walk through `nums` once. Keep a hash map that links each number you have passed to its index.',
+        'For each number, work out the partner it needs, which is `target` minus the number.',
+        'If the partner is already in the map, you have found the pair. Return the two indices.',
+        'If not, add the current number to the map and move on. Looking before adding stops a number from being paired with itself.',
+      ],
+      time: { order: 'O(n)', reason: 'Each number is looked up once and added once. Both take constant time on average.' },
+      space: { order: 'O(n)', reason: 'The map can end up holding almost every number.' },
     },
     tests: [
       {
@@ -119,6 +133,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function isValid(s) {\n  const pairs = { ')': '(', ']': '[', '}': '{' };\n  const stack = [];\n  for (const ch of s) {\n    if (ch in pairs) {\n      if (stack.pop() !== pairs[ch]) return false;\n    } else {\n      stack.push(ch);\n    }\n  }\n  return stack.length === 0;\n}`,
       typescript: `function isValid(s: string): boolean {\n  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };\n  const stack: string[] = [];\n  for (const ch of s) {\n    if (ch in pairs) {\n      if (stack.pop() !== pairs[ch]) return false;\n    } else {\n      stack.push(ch);\n    }\n  }\n  return stack.length === 0;\n}`,
       python: `def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return len(stack) == 0\n`,
+      c: `#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n\nbool isValid(char* s) {\n    char* stack = malloc(strlen(s) + 1);\n    int top = 0;\n    bool valid = true;\n    for (int i = 0; s[i] && valid; i++) {\n        char open = s[i] == ')' ? '(' : s[i] == ']' ? '[' : s[i] == '}' ? '{' : 0;\n        if (!open) stack[top++] = s[i];\n        else valid = top > 0 && stack[--top] == open;\n    }\n    free(stack);\n    return valid && top == 0;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    bool isValid(string s) {\n        unordered_map<char, char> pairs = {{')', '('}, {']', '['}, {'}', '{'}};\n        stack<char> open;\n        for (char ch : s) {\n            if (!pairs.count(ch)) {\n                open.push(ch);\n            } else {\n                if (open.empty() || open.top() != pairs[ch]) return false;\n                open.pop();\n            }\n        }\n        return open.empty();\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public boolean isValid(String s) {\n        Map<Character, Character> pairs = Map.of(')', '(', ']', '[', '}', '{');\n        Deque<Character> stack = new ArrayDeque<>();\n        for (char ch : s.toCharArray()) {\n            if (!pairs.containsKey(ch)) {\n                stack.push(ch);\n            } else if (stack.isEmpty() || !stack.pop().equals(pairs.get(ch))) {\n                return false;\n            }\n        }\n        return stack.isEmpty();\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Stack of open brackets',
+      steps: [
+        'Read the string from left to right. Push every open bracket onto a stack.',
+        'The bracket on top of the stack is always the one that has to close next.',
+        'When you reach a closing bracket, pop the top of the stack. If the stack is empty or the two types do not match, the string is not valid.',
+        'At the end the stack must be empty. Anything still on it was never closed.',
+      ],
+      time: { order: 'O(n)', reason: 'Each bracket is pushed and popped at most once.' },
+      space: { order: 'O(n)', reason: 'If every bracket is an open one, they all end up on the stack.' },
     },
     tests: [
       {
@@ -205,6 +233,19 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function maxProfit(prices) {\n  let minPrice = Infinity;\n  let best = 0;\n  for (const p of prices) {\n    if (p < minPrice) minPrice = p;\n    else if (p - minPrice > best) best = p - minPrice;\n  }\n  return best;\n}`,
       typescript: `function maxProfit(prices: number[]): number {\n  let minPrice = Infinity;\n  let best = 0;\n  for (const p of prices) {\n    if (p < minPrice) minPrice = p;\n    else if (p - minPrice > best) best = p - minPrice;\n  }\n  return best;\n}`,
       python: `def max_profit(prices: list[int]) -> int:\n    min_price = float('inf')\n    best = 0\n    for p in prices:\n        if p < min_price:\n            min_price = p\n        elif p - min_price > best:\n            best = p - min_price\n    return best\n`,
+      c: `int maxProfit(int* prices, int pricesSize) {\n    int minPrice = prices[0];\n    int best = 0;\n    for (int i = 1; i < pricesSize; i++) {\n        if (prices[i] < minPrice) minPrice = prices[i];\n        else if (prices[i] - minPrice > best) best = prices[i] - minPrice;\n    }\n    return best;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int maxProfit(vector<int>& prices) {\n        int minPrice = INT_MAX;\n        int best = 0;\n        for (int price : prices) {\n            minPrice = min(minPrice, price);\n            best = max(best, price - minPrice);\n        }\n        return best;\n    }\n};`,
+      java: `class Solution {\n    public int maxProfit(int[] prices) {\n        int minPrice = Integer.MAX_VALUE;\n        int best = 0;\n        for (int price : prices) {\n            minPrice = Math.min(minPrice, price);\n            best = Math.max(best, price - minPrice);\n        }\n        return best;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Track the lowest price',
+      steps: [
+        'Go through the prices one day at a time and remember the lowest price so far.',
+        "Imagine selling on each day. The best you could do is that day's price minus the lowest price before it.",
+        'Keep the largest profit you find. It starts at `0`, so prices that only fall give `0`.',
+      ],
+      time: { order: 'O(n)', reason: 'One pass over the prices, with constant work for each day.' },
+      space: { order: 'O(1)', reason: 'Only the lowest price and the best profit are stored.' },
     },
     tests: [
       {
@@ -291,6 +332,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function lengthOfLongestSubstring(s) {\n  const last = new Map();\n  let left = 0;\n  let best = 0;\n  for (let right = 0; right < s.length; right++) {\n    const ch = s[right];\n    if (last.has(ch) && last.get(ch) >= left) {\n      left = last.get(ch) + 1;\n    }\n    last.set(ch, right);\n    best = Math.max(best, right - left + 1);\n  }\n  return best;\n}`,
       typescript: `function lengthOfLongestSubstring(s: string): number {\n  const last = new Map<string, number>();\n  let left = 0;\n  let best = 0;\n  for (let right = 0; right < s.length; right++) {\n    const ch = s[right];\n    const prev = last.get(ch);\n    if (prev !== undefined && prev >= left) {\n      left = prev + 1;\n    }\n    last.set(ch, right);\n    best = Math.max(best, right - left + 1);\n  }\n  return best;\n}`,
       python: `def length_of_longest_substring(s: str) -> int:\n    last = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last and last[ch] >= left:\n            left = last[ch] + 1\n        last[ch] = right\n        best = max(best, right - left + 1)\n    return best\n`,
+      c: `int lengthOfLongestSubstring(char* s) {\n    int last[256];\n    for (int i = 0; i < 256; i++) last[i] = -1;\n    int left = 0;\n    int best = 0;\n    for (int right = 0; s[right]; right++) {\n        unsigned char ch = s[right];\n        if (last[ch] >= left) left = last[ch] + 1;\n        last[ch] = right;\n        if (right - left + 1 > best) best = right - left + 1;\n    }\n    return best;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int lengthOfLongestSubstring(string s) {\n        unordered_map<char, int> last;\n        int left = 0;\n        int best = 0;\n        for (int right = 0; right < (int)s.size(); right++) {\n            auto prev = last.find(s[right]);\n            if (prev != last.end() && prev->second >= left) left = prev->second + 1;\n            last[s[right]] = right;\n            best = max(best, right - left + 1);\n        }\n        return best;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int lengthOfLongestSubstring(String s) {\n        Map<Character, Integer> last = new HashMap<>();\n        int left = 0;\n        int best = 0;\n        for (int right = 0; right < s.length(); right++) {\n            Integer prev = last.get(s.charAt(right));\n            if (prev != null && prev >= left) left = prev + 1;\n            last.put(s.charAt(right), right);\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Sliding window',
+      steps: [
+        'Keep a window of characters that has no repeats. `left` marks where it starts, and `right` moves forward one character at a time.',
+        'Remember the last position of every character you have seen.',
+        'If the new character is already inside the window, move `left` to just after its earlier position. An older copy that sits before the window does not matter.',
+        'After each step, compare the length of the window with the best length so far.',
+      ],
+      time: { order: 'O(n)', reason: '`right` visits each character once, and `left` only ever moves forward.' },
+      space: { order: 'O(k)', reason: 'One position is stored for each different character, and `k` is how many different characters there are.' },
     },
     tests: [
       {
@@ -376,7 +431,21 @@ export const PUZZLES_PART_1: Puzzle[] = [
     referenceSolution: {
       javascript: `function maxSubArray(nums) {\n  let cur = nums[0];\n  let best = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}`,
       typescript: `function maxSubArray(nums: number[]): number {\n  let cur = nums[0];\n  let best = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}`,
-      python: `def max_sub_array(nums: list[int]) -> int:\n    cur = best = nums[0]\n    for n in nums[1:]:\n        cur = max(n, cur + n)\n        best = max(best, cur)\n    return best\n`,
+      python: `def max_sub_array(nums: list[int]) -> int:\n    cur = best = nums[0]\n    for i in range(1, len(nums)):\n        cur = max(nums[i], cur + nums[i])\n        best = max(best, cur)\n    return best\n`,
+      c: `int maxSubArray(int* nums, int numsSize) {\n    int cur = nums[0];\n    int best = nums[0];\n    for (int i = 1; i < numsSize; i++) {\n        cur = cur + nums[i] > nums[i] ? cur + nums[i] : nums[i];\n        if (cur > best) best = cur;\n    }\n    return best;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int maxSubArray(vector<int>& nums) {\n        int cur = nums[0];\n        int best = nums[0];\n        for (int i = 1; i < (int)nums.size(); i++) {\n            cur = max(nums[i], cur + nums[i]);\n            best = max(best, cur);\n        }\n        return best;\n    }\n};`,
+      java: `class Solution {\n    public int maxSubArray(int[] nums) {\n        int cur = nums[0];\n        int best = nums[0];\n        for (int i = 1; i < nums.length; i++) {\n            cur = Math.max(nums[i], cur + nums[i]);\n            best = Math.max(best, cur);\n        }\n        return best;\n    }\n}`,
+    },
+    explanation: {
+      approach: "Kadane's algorithm",
+      steps: [
+        'For each number, find the best sum of a subarray that ends exactly there.',
+        'There are only two choices. Add the number to the best sum that ended just before it, or start again from this number alone.',
+        'Starting again wins whenever the earlier sum was negative, because it would only drag the total down.',
+        'The answer is the largest of these sums. Starting from the first number means an array of only negative numbers still works.',
+      ],
+      time: { order: 'O(n)', reason: 'One pass, with one comparison to extend or restart at each number.' },
+      space: { order: 'O(1)', reason: 'Only the current sum and the best sum are stored.' },
     },
     tests: [
       {
@@ -463,6 +532,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function isAnagram(s, t) {\n  if (s.length !== t.length) return false;\n  const counts = new Map();\n  for (const ch of s) counts.set(ch, (counts.get(ch) ?? 0) + 1);\n  for (const ch of t) {\n    const next = (counts.get(ch) ?? 0) - 1;\n    if (next < 0) return false;\n    counts.set(ch, next);\n  }\n  return true;\n}`,
       typescript: `function isAnagram(s: string, t: string): boolean {\n  if (s.length !== t.length) return false;\n  const counts = new Map<string, number>();\n  for (const ch of s) counts.set(ch, (counts.get(ch) ?? 0) + 1);\n  for (const ch of t) {\n    const next = (counts.get(ch) ?? 0) - 1;\n    if (next < 0) return false;\n    counts.set(ch, next);\n  }\n  return true;\n}`,
       python: `def is_anagram(s: str, t: str) -> bool:\n    return Counter(s) == Counter(t)\n`,
+      c: `#include <stdbool.h>\n#include <string.h>\n\nbool isAnagram(char* s, char* t) {\n    if (strlen(s) != strlen(t)) return false;\n    int counts[26] = {0};\n    for (int i = 0; s[i]; i++) counts[s[i] - 'a']++;\n    for (int i = 0; t[i]; i++) {\n        if (--counts[t[i] - 'a'] < 0) return false;\n    }\n    return true;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    bool isAnagram(string s, string t) {\n        if (s.size() != t.size()) return false;\n        int counts[26] = {0};\n        for (char ch : s) counts[ch - 'a']++;\n        for (char ch : t) {\n            if (--counts[ch - 'a'] < 0) return false;\n        }\n        return true;\n    }\n};`,
+      java: `class Solution {\n    public boolean isAnagram(String s, String t) {\n        if (s.length() != t.length()) return false;\n        int[] counts = new int[26];\n        for (char ch : s.toCharArray()) counts[ch - 'a']++;\n        for (char ch : t.toCharArray()) {\n            if (--counts[ch - 'a'] < 0) return false;\n        }\n        return true;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Count the letters',
+      steps: [
+        'Anagrams use the same letters the same number of times. Two strings with different lengths can never match.',
+        'Count how often each letter appears in `s`.',
+        'Compare those counts with the letters in `t`. One way is to take one away for each letter of `t`. A count below zero means `t` uses a letter more often than `s` does.',
+        'If every count matches, the strings are anagrams.',
+      ],
+      time: { order: 'O(n)', reason: 'Each string is read once, and `n` is their length.' },
+      space: { order: 'O(1)', reason: 'There are only 26 letters to count, however long the strings are.' },
     },
     tests: [
       {
@@ -549,6 +632,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function productExceptSelf(nums) {\n  const n = nums.length;\n  const res = new Array(n).fill(1);\n  let prefix = 1;\n  for (let i = 0; i < n; i++) {\n    res[i] = prefix;\n    prefix *= nums[i];\n  }\n  let suffix = 1;\n  for (let i = n - 1; i >= 0; i--) {\n    res[i] = res[i] * suffix || 0;\n    suffix *= nums[i];\n  }\n  return res;\n}`,
       typescript: `function productExceptSelf(nums: number[]): number[] {\n  const n = nums.length;\n  const res = new Array<number>(n).fill(1);\n  let prefix = 1;\n  for (let i = 0; i < n; i++) {\n    res[i] = prefix;\n    prefix *= nums[i];\n  }\n  let suffix = 1;\n  for (let i = n - 1; i >= 0; i--) {\n    res[i] = res[i] * suffix || 0;\n    suffix *= nums[i];\n  }\n  return res;\n}`,
       python: `def product_except_self(nums: list[int]) -> list[int]:\n    n = len(nums)\n    res = [1] * n\n    prefix = 1\n    for i in range(n):\n        res[i] = prefix\n        prefix *= nums[i]\n    suffix = 1\n    for i in range(n - 1, -1, -1):\n        res[i] *= suffix\n        suffix *= nums[i]\n    return res\n`,
+      c: `#include <stdlib.h>\n\nint* productExceptSelf(int* nums, int numsSize, int* returnSize) {\n    int* res = malloc(numsSize * sizeof(int));\n    int prefix = 1;\n    for (int i = 0; i < numsSize; i++) {\n        res[i] = prefix;\n        prefix *= nums[i];\n    }\n    int suffix = 1;\n    for (int i = numsSize - 1; i >= 0; i--) {\n        res[i] *= suffix;\n        suffix *= nums[i];\n    }\n    *returnSize = numsSize;\n    return res;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    vector<int> productExceptSelf(vector<int>& nums) {\n        int n = nums.size();\n        vector<int> res(n);\n        int prefix = 1;\n        for (int i = 0; i < n; i++) {\n            res[i] = prefix;\n            prefix *= nums[i];\n        }\n        int suffix = 1;\n        for (int i = n - 1; i >= 0; i--) {\n            res[i] *= suffix;\n            suffix *= nums[i];\n        }\n        return res;\n    }\n};`,
+      java: `class Solution {\n    public int[] productExceptSelf(int[] nums) {\n        int n = nums.length;\n        int[] res = new int[n];\n        int prefix = 1;\n        for (int i = 0; i < n; i++) {\n            res[i] = prefix;\n            prefix *= nums[i];\n        }\n        int suffix = 1;\n        for (int i = n - 1; i >= 0; i--) {\n            res[i] *= suffix;\n            suffix *= nums[i];\n        }\n        return res;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Prefix and suffix products',
+      steps: [
+        'The answer for each position is the product of everything on its left times the product of everything on its right.',
+        'Walk from left to right with a running product. Store it in the answer before multiplying in the current number.',
+        'Walk back from right to left with a second running product, and multiply it into each answer in the same way.',
+        'There is no division, so zeros need no special handling.',
+      ],
+      time: { order: 'O(n)', reason: 'Two passes over the array.' },
+      space: { order: 'O(1)', reason: 'Apart from the answer itself, only the two running products are stored.' },
     },
     tests: [
       {
@@ -635,6 +732,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function mergeIntervals(intervals) {\n  const sorted = intervals.toSorted((a, b) => a[0] - b[0]);\n  const merged = [[sorted[0][0], sorted[0][1]]];\n  for (let i = 1; i < sorted.length; i++) {\n    const [s, e] = sorted[i];\n    const last = merged[merged.length - 1];\n    if (s <= last[1]) last[1] = Math.max(last[1], e);\n    else merged.push([s, e]);\n  }\n  return merged;\n}`,
       typescript: `function mergeIntervals(intervals: number[][]): number[][] {\n  const sorted = intervals.toSorted((a, b) => a[0] - b[0]);\n  const merged: number[][] = [[sorted[0][0], sorted[0][1]]];\n  for (let i = 1; i < sorted.length; i++) {\n    const [s, e] = sorted[i];\n    const last = merged[merged.length - 1];\n    if (s <= last[1]) last[1] = Math.max(last[1], e);\n    else merged.push([s, e]);\n  }\n  return merged;\n}`,
       python: `def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    intervals.sort(key=lambda x: x[0])\n    merged = [intervals[0][:]]\n    for s, e in intervals[1:]:\n        if s <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], e)\n        else:\n            merged.append([s, e])\n    return merged\n`,
+      c: `#include <stdlib.h>\n\nstatic int byStart(const void* a, const void* b) {\n    const int* x = *(int* const*)a;\n    const int* y = *(int* const*)b;\n    return (x[0] > y[0]) - (x[0] < y[0]);\n}\n\nint** mergeIntervals(int** intervals, int intervalsSize, int* intervalsColSize, int* returnSize, int** returnColumnSizes) {\n    qsort(intervals, intervalsSize, sizeof(int*), byStart);\n    int** merged = malloc(intervalsSize * sizeof(int*));\n    int* sizes = malloc(intervalsSize * sizeof(int));\n    int count = 0;\n    for (int i = 0; i < intervalsSize; i++) {\n        int start = intervals[i][0];\n        int end = intervals[i][1];\n        if (count > 0 && start <= merged[count - 1][1]) {\n            if (end > merged[count - 1][1]) merged[count - 1][1] = end;\n        } else {\n            merged[count] = malloc(2 * sizeof(int));\n            merged[count][0] = start;\n            merged[count][1] = end;\n            sizes[count] = 2;\n            count++;\n        }\n    }\n    *returnSize = count;\n    *returnColumnSizes = sizes;\n    return merged;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    vector<vector<int>> mergeIntervals(vector<vector<int>>& intervals) {\n        sort(intervals.begin(), intervals.end());\n        vector<vector<int>> merged;\n        for (auto& interval : intervals) {\n            if (!merged.empty() && interval[0] <= merged.back()[1]) {\n                merged.back()[1] = max(merged.back()[1], interval[1]);\n            } else {\n                merged.push_back(interval);\n            }\n        }\n        return merged;\n    }\n};`,
+      java: `import java.util.*;\n\nclass Solution {\n    public int[][] mergeIntervals(int[][] intervals) {\n        Arrays.sort(intervals, (a, b) -> Integer.compare(a[0], b[0]));\n        List<int[]> merged = new ArrayList<>();\n        for (int[] interval : intervals) {\n            int[] last = merged.isEmpty() ? null : merged.get(merged.size() - 1);\n            if (last != null && interval[0] <= last[1]) {\n                last[1] = Math.max(last[1], interval[1]);\n            } else {\n                merged.add(new int[] {interval[0], interval[1]});\n            }\n        }\n        return merged.toArray(new int[0][]);\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Sort, then merge',
+      steps: [
+        'Sort the intervals by where they start. Any that overlap will now be next to each other.',
+        'Put the first interval in the answer.',
+        'Compare the start of each later interval with the end of the last one in the answer. If it starts at or before that end, the two join up. Stretch the end if the new interval reaches further.',
+        'If it starts after that end, there is a gap. Add it to the answer as a separate interval.',
+      ],
+      time: { order: 'O(n log n)', reason: 'Sorting is the slowest part. The merge afterwards is a single pass.' },
+      space: { order: 'O(n)', reason: 'Sorting can need working room for a copy of every interval.' },
     },
     tests: [
       {
@@ -721,6 +832,20 @@ export const PUZZLES_PART_1: Puzzle[] = [
       javascript: `function maxArea(height) {\n  let l = 0, r = height.length - 1, best = 0;\n  while (l < r) {\n    const area = (r - l) * Math.min(height[l], height[r]);\n    if (area > best) best = area;\n    if (height[l] < height[r]) l++;\n    else r--;\n  }\n  return best;\n}`,
       typescript: `function maxArea(height: number[]): number {\n  let l = 0, r = height.length - 1, best = 0;\n  while (l < r) {\n    const area = (r - l) * Math.min(height[l], height[r]);\n    if (area > best) best = area;\n    if (height[l] < height[r]) l++;\n    else r--;\n  }\n  return best;\n}`,
       python: `def max_area(height: list[int]) -> int:\n    l, r, best = 0, len(height) - 1, 0\n    while l < r:\n        best = max(best, (r - l) * min(height[l], height[r]))\n        if height[l] < height[r]:\n            l += 1\n        else:\n            r -= 1\n    return best\n`,
+      c: `int maxArea(int* height, int heightSize) {\n    int l = 0;\n    int r = heightSize - 1;\n    int best = 0;\n    while (l < r) {\n        int shorter = height[l] < height[r] ? height[l] : height[r];\n        int area = (r - l) * shorter;\n        if (area > best) best = area;\n        if (height[l] < height[r]) l++;\n        else r--;\n    }\n    return best;\n}`,
+      cpp: `using namespace std;\n\nclass Solution {\npublic:\n    int maxArea(vector<int>& height) {\n        int l = 0;\n        int r = height.size() - 1;\n        int best = 0;\n        while (l < r) {\n            best = max(best, (r - l) * min(height[l], height[r]));\n            if (height[l] < height[r]) l++;\n            else r--;\n        }\n        return best;\n    }\n};`,
+      java: `class Solution {\n    public int maxArea(int[] height) {\n        int l = 0;\n        int r = height.length - 1;\n        int best = 0;\n        while (l < r) {\n            best = Math.max(best, (r - l) * Math.min(height[l], height[r]));\n            if (height[l] < height[r]) l++;\n            else r--;\n        }\n        return best;\n    }\n}`,
+    },
+    explanation: {
+      approach: 'Two pointers',
+      steps: [
+        'Start with the widest container by putting one pointer at each end.',
+        'Its area is the width times the shorter of the two lines. Keep the best area so far.',
+        'Move the pointer at the shorter line inwards. That line limits the water level, so keeping it while the width shrinks can never give a bigger area.',
+        'Stop when the pointers meet.',
+      ],
+      time: { order: 'O(n)', reason: 'Every step moves one pointer inwards, so each line is visited at most once.' },
+      space: { order: 'O(1)', reason: 'Only the two pointers and the best area are stored.' },
     },
     tests: [
       {

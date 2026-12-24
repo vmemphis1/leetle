@@ -29,6 +29,20 @@ export interface PuzzleExample {
   explanation?: string;
 }
 
+export interface Complexity {
+  /** Big O notation, such as O(n log n). */
+  order: string;
+  reason: string;
+}
+
+/** What players read once the game is over. Every solution uses this approach. */
+export interface Explanation {
+  approach: string;
+  steps: string[];
+  time: Complexity;
+  space: Complexity;
+}
+
 export interface Puzzle {
   id: string;
   slug: string;
@@ -46,7 +60,9 @@ export interface Puzzle {
   hints: [string, string];
   compareMode: CompareMode;
   starterCode: Record<ReferenceLanguage, string>;
-  referenceSolution: Record<ReferenceLanguage, string>;
+  // Every new puzzle has all six languages and an explanation. A feed saved earlier may not.
+  referenceSolution: Record<ReferenceLanguage, string> & Partial<Record<CompiledLanguage, string>>;
+  explanation?: Explanation;
   tests: [TestCase, TestCase, TestCase, TestCase, TestCase];
 }
 

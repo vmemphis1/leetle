@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "predev": "node scripts/prepare-compilers.mjs",
     "prebuild": "node scripts/prepare-compilers.mjs",
@@ -10,6 +13,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "verify:puzzles": "node scripts/verify-puzzles.mjs",
     "sync:daily": "node scripts/fetch-daily-leetcode.mjs",
     "reserve:fill": "node scripts/fetch-daily-leetcode.mjs --replenish",
     "deploy": "npm run build && npx -y firebase-tools@latest deploy --only hosting"
@@ -38,6 +42,7 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "vitest": "^5.1.2"

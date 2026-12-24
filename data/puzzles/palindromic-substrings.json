@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function countSubstrings(s) {\n  let count=0;\n  for(let c=0;c<2*s.length-1;c++) {\n    let l=Math.floor(c/2), r=Math.ceil(c/2);\n    while(l>=0 && r<s.length && s[l--]===s[r++]) count++;\n  }\n  return count;\n}",
     "typescript": "function countSubstrings(s: string): number {\n  let count=0;\n  for(let c=0;c<2*s.length-1;c++) {\n    let l=Math.floor(c/2), r=Math.ceil(c/2);\n    while(l>=0 && r<s.length && s[l--]===s[r++]) count++;\n  }\n  return count;\n}",
-    "python": "def count_substrings(s):\n    count = 0\n    for c in range(2*len(s)-1):\n        l,r = c//2,(c+1)//2\n        while l>=0 and r<len(s) and s[l]==s[r]:\n            count += 1\n            l -= 1\n            r += 1\n    return count\n"
+    "python": "def count_substrings(s):\n    count = 0\n    for c in range(2*len(s)-1):\n        l,r = c//2,(c+1)//2\n        while l>=0 and r<len(s) and s[l]==s[r]:\n            count += 1\n            l -= 1\n            r += 1\n    return count\n",
+    "c": "#include <string.h>\n\nint countSubstrings(char* s) {\n    int n = strlen(s);\n    int count = 0;\n    for (int middle = 0; middle < 2 * n - 1; middle++) {\n        int l = middle / 2;\n        int r = (middle + 1) / 2;\n        while (l >= 0 && r < n && s[l] == s[r]) {\n            count++;\n            l--;\n            r++;\n        }\n    }\n    return count;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int countSubstrings(string s) {\n        int n = s.size();\n        int count = 0;\n        for (int middle = 0; middle < 2 * n - 1; middle++) {\n            int l = middle / 2;\n            int r = (middle + 1) / 2;\n            while (l >= 0 && r < n && s[l] == s[r]) {\n                count++;\n                l--;\n                r++;\n            }\n        }\n        return count;\n    }\n};",
+    "java": "class Solution {\n    public int countSubstrings(String s) {\n        int count = 0;\n        for (int middle = 0; middle < 2 * s.length() - 1; middle++) {\n            int l = middle / 2;\n            int r = (middle + 1) / 2;\n            while (l >= 0 && r < s.length() && s.charAt(l) == s.charAt(r)) {\n                count++;\n                l--;\n                r++;\n            }\n        }\n        return count;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Expand from the middle",
+    "steps": [
+      "Every palindrome mirrors around its middle. The middle is either one letter or the gap between two letters, so a string of length `n` has `2n - 1` possible middles.",
+      "Start at each middle and step outwards by one letter on both sides.",
+      "As long as the two letters match, you have found another palindrome. Add one to the count each time.",
+      "Stop when the letters differ or you run off the end of the string. Then try the next middle."
+    ],
+    "time": {
+      "order": "O(n²)",
+      "reason": "There are about `2n` middles, and each one can expand up to `n / 2` steps."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "Only two positions and the count are stored."
+    }
   },
   "tests": [
     {

@@ -36,7 +36,27 @@
   "referenceSolution": {
     "javascript": "function firstMissingPositive(nums) {\n  for (let i=0; i<nums.length; i++) {\n    while (nums[i]>0 && nums[i]<=nums.length && nums[nums[i]-1]!==nums[i]) {\n      const j=nums[i]-1;\n      [nums[i],nums[j]]=[nums[j],nums[i]];\n    }\n  }\n  for (let i=0;i<nums.length;i++) if(nums[i]!==i+1) return i+1;\n  return nums.length+1;\n}",
     "typescript": "function firstMissingPositive(nums: number[]): number {\n  for (let i=0; i<nums.length; i++) {\n    while (nums[i]>0 && nums[i]<=nums.length && nums[nums[i]-1]!==nums[i]) {\n      const j=nums[i]-1;\n      [nums[i],nums[j]]=[nums[j],nums[i]];\n    }\n  }\n  for (let i=0;i<nums.length;i++) if(nums[i]!==i+1) return i+1;\n  return nums.length+1;\n}",
-    "python": "def first_missing_positive(nums):\n    for i in range(len(nums)):\n        while 1 <= nums[i] <= len(nums) and nums[nums[i]-1] != nums[i]:\n            j = nums[i]-1\n            nums[i],nums[j] = nums[j],nums[i]\n    return next((i for i,x in enumerate(nums,1) if i!=x),len(nums)+1)\n"
+    "python": "def first_missing_positive(nums):\n    for i in range(len(nums)):\n        while 1 <= nums[i] <= len(nums) and nums[nums[i]-1] != nums[i]:\n            j = nums[i]-1\n            nums[i],nums[j] = nums[j],nums[i]\n    return next((i for i,x in enumerate(nums,1) if i!=x),len(nums)+1)\n",
+    "c": "int firstMissingPositive(int* nums, int numsSize) {\n    for (int i = 0; i < numsSize; i++) {\n        while (nums[i] >= 1 && nums[i] <= numsSize && nums[nums[i] - 1] != nums[i]) {\n            int home = nums[i] - 1;\n            int other = nums[home];\n            nums[home] = nums[i];\n            nums[i] = other;\n        }\n    }\n    for (int i = 0; i < numsSize; i++) {\n        if (nums[i] != i + 1) return i + 1;\n    }\n    return numsSize + 1;\n}",
+    "cpp": "using namespace std;\n\nclass Solution {\npublic:\n    int firstMissingPositive(vector<int>& nums) {\n        int n = nums.size();\n        for (int i = 0; i < n; i++) {\n            while (nums[i] >= 1 && nums[i] <= n && nums[nums[i] - 1] != nums[i]) {\n                swap(nums[i], nums[nums[i] - 1]);\n            }\n        }\n        for (int i = 0; i < n; i++) {\n            if (nums[i] != i + 1) return i + 1;\n        }\n        return n + 1;\n    }\n};",
+    "java": "class Solution {\n    public int firstMissingPositive(int[] nums) {\n        int n = nums.length;\n        for (int i = 0; i < n; i++) {\n            while (nums[i] >= 1 && nums[i] <= n && nums[nums[i] - 1] != nums[i]) {\n                int home = nums[i] - 1;\n                int other = nums[home];\n                nums[home] = nums[i];\n                nums[i] = other;\n            }\n        }\n        for (int i = 0; i < n; i++) {\n            if (nums[i] != i + 1) return i + 1;\n        }\n        return n + 1;\n    }\n}"
+  },
+  "explanation": {
+    "approach": "Put each number in its place",
+    "steps": [
+      "With `n` numbers, the answer has to be between `1` and `n + 1`. Any number outside that range can be ignored.",
+      "Give every useful value a home. The value `1` belongs at index `0`, the value `2` belongs at index `1`, and so on.",
+      "Go through the array and swap each number into its home. Keep swapping at the same spot until the number there is home already or has no home.",
+      "Scan the array again. The first index `i` that does not hold `i + 1` gives the answer. If every number is home, the answer is `n + 1`."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "Every swap puts at least one number in its home for good, so there are at most `n` swaps."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "The numbers are moved around inside the original array."
+    }
   },
   "tests": [
     {
