@@ -13,8 +13,9 @@
  *      Its outputs must match every expected value too. This catches tests that only agree with a
  *      bug shared by all three generated reference solutions. The same call supplies about 20 extra
  *      small inputs, and the reference solutions must match the solver on those and on random
- *      variations of them. This catches bugs that the five tests miss. The extra inputs are not
- *      stored.
+ *      variations of them. This catches bugs that the five tests miss. When they disagree there, a
+ *      third call judges the inputs, because some may break a rule of the problem. The extra inputs
+ *      are not stored.
  *   3. The real game, opened in Chrome, must accept a solution in all six languages. The C, C++ and
  *      Java solutions are written at this point, along with the explanation shown after the game.
  *
@@ -50,6 +51,10 @@ const EXTRA_INPUTS = 20;
 // Some problems have very few valid inputs. Generate Parentheses, for example, has eight.
 const MIN_EXTRA_INPUTS = 8;
 const VARIATIONS = 2_000;
+// How many disputed inputs the referee judges, and how many characters each of them may take up.
+const MAX_DISPUTES = 8;
+const MAX_DISPUTE_LENGTH = 1_500;
+const LETTERS = 'ABCD';
 
 const SUPPORTED_SCALAR_TYPES = new Set([
   'integer',
@@ -402,43 +407,73 @@ STRICT REQUIREMENTS:
 9. The 5 \`expected\` values MUST NOT all be the same. A player could then win by always returning that value, so the puzzle is rejected. When only a few answers are possible, such as \`true\` and \`false\`, use each of them at least once if the constraints allow it.${retrySection}`;
 }
 
-/**
- * Prompt for the independent cross-check. It deliberately carries only the original LeetCode
- * statement, the signature and the test inputs: never the expected values, the generated
- * reference solutions, or the generated description, so a mistake in those cannot leak in.
- * The answer also brings extra inputs, and a check for every rule that valid inputs follow. Each rule
- * stands next to its check, because models skip the harder rules when one function checks them all.
- */
-export function buildIndependentSolverPrompt(question, meta, tests, feedback = null) {
-  const pyFnName = toSnakeCase(meta.name);
-  const inputs = tests.map((tc) => `- ${tc.id}: ${JSON.stringify(tc.input)}`).join('\n');
-  const inputShape = `{ ${meta.params.map(({ name, type }) => `"${name}": <${type}>`).join(', ')} }`;
+/** The original problem, as the independent solver and the referee get to see it. */
+function describeProblem(question, meta) {
   // Powers are written out, because models copy 10^5 into Python, where it means 15.
   const statement = stripHtml(question.content).replace(/(?<![\d.])(\d+)\^(\d\d?)(?!\d)/g, (_, base, power) =>
     String(BigInt(base) ** BigInt(power)),
   );
-
-  return `Write a brute-force reference solver for a LeetCode problem. Its outputs will be used to audit test cases and solutions that someone else wrote, so being correct matters far more than being fast.
-
-PROBLEM:
+  return `PROBLEM:
 - LeetCode #${question.questionFrontendId}: ${question.title}
 - Parameters, in order: ${JSON.stringify(meta.params)}
 - Return type: ${JSON.stringify(meta.return)}
 - Statement:
-${statement}
+${statement}`;
+}
+
+/**
+ * Prompt for the independent cross-check. It deliberately carries only the original LeetCode
+ * statement, the signature and the test inputs: never the expected values, the generated
+ * reference solutions, or the generated description, so a mistake in those cannot leak in.
+ * The answer also brings extra inputs and a function that checks them, and variations of them,
+ * against the constraints.
+ */
+export function buildIndependentSolverPrompt(question, meta, tests, previousError = null) {
+  const pyFnName = toSnakeCase(meta.name);
+  const inputs = tests.map((tc) => `- ${tc.id}: ${JSON.stringify(tc.input)}`).join('\n');
+  const retrySection = previousError
+    ? `\n\nYOUR PREVIOUS ANSWER COULD NOT BE USED:\n${previousError}\nReturn a complete new answer without this problem.`
+    : '';
+  const inputShape = `{ ${meta.params.map(({ name, type }) => `"${name}": <${type}>`).join(', ')} }`;
+
+  return `Write a brute-force reference solver for a LeetCode problem. Its outputs will be used to audit test cases and solutions that someone else wrote, so being correct matters far more than being fast.
+
+${describeProblem(question, meta)}
 
 THE FUNCTION WILL BE CALLED WITH THESE POSITIONAL ARGUMENTS:
 ${inputs}
 
 REQUIREMENTS:
-1. Return ONLY a JSON object of the form { "rules": [{ "rule": "<rule>", "check": "<complete standalone def check(...)>" }, ...], "python": "<complete standalone def ${pyFnName}(...)>", "inputs": [${inputShape}, ...] }, with its fields in that order.
-2. Python 3, with one standalone solver named exactly ${pyFnName}. No class, no self, no imports. These names are already available: collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any.
+1. Return ONLY a JSON object of the form { "rules": ["<rule>", ...], "python": "<complete standalone def ${pyFnName}(...) and def meets_constraints(...)>", "inputs": [${inputShape}, ...] }, with its fields in that order.
+2. Python 3, with a standalone solver named exactly ${pyFnName}. No class, no self, no imports. These names are already available: collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any.
 3. Follow the statement literally: enumerate every candidate (every subarray, subset, choice, replacement or ordering the rules allow) and check each one directly against the rules. Avoid clever shortcuts such as greedy choices, two pointers or tricky dynamic programming, unless plain enumeration could not finish within 2 seconds on the arguments above. In that case use the simplest method that can.
 4. Respect every rule in the statement exactly, including limits on values (integers versus real numbers, distinct versus repeated, inclusive versus exclusive bounds).
 5. Return a plain JSON-serialisable value of the stated return type. Never hardcode answers for the arguments above: the function must work for any valid input.
-6. "rules" lists every rule that valid arguments follow. Read the whole statement for them, because it often promises more than the limits at its end, such as that the numbers are sorted, that they are all different, or that an answer always exists. The last rule is always that only one answer is correct, where answers that differ only in an order that the statement leaves open count as one.
-7. Each "check" takes the same parameters as the solver, and returns True only when they follow its rule. Write the real check, even when that takes a loop or a search. For the last rule, count the answers that the statement would accept, or return True if there can never be more than one. The checks will pick the valid ones out of thousands of random variations of your inputs, so a check that lets an invalid one through would get correct code rejected.
-8. "inputs" holds ${EXTRA_INPUTS} more sets of arguments that you make up, each one an object with every parameter by name. Your solver and the code being audited will both run on them, to find mistakes that the arguments above miss. Write the values out in plain JSON, without expressions. Make them all different, make sure that they follow the rules, and keep them small, such as arrays or strings of up to 6 items and small numbers, so that your solver finishes at once. Aim for the places where solutions often go wrong, such as the smallest sizes allowed, the first and last positions, ties, repeated values, zeros and negative numbers. If fewer than ${EXTRA_INPUTS} valid inputs exist, list all of them, including the ones above.${feedback ? `\n\n${feedback}` : ''}`;
+6. "rules" lists every rule that valid arguments follow. Read the whole statement for them, because it often promises more than the limits at its end, such as that the numbers are sorted, that they are all different, or that an answer always exists. If some arguments have more than one correct answer, add the rule that there is only one. Answers that differ only in an order that the statement leaves open count as one.
+7. meets_constraints takes the same parameters as the solver, and returns True only when the arguments follow all of those rules. Write one check for every rule, under a comment that repeats the rule, even when the check takes a loop or a search. The function will pick the valid ones out of thousands of random variations of your inputs, so a rule without a check would get correct code rejected.
+8. "inputs" holds ${EXTRA_INPUTS} more sets of arguments that you make up, each one an object with every parameter by name. Your solver and the code being audited will both run on them, to find mistakes that the arguments above miss. Write the values out in plain JSON, without expressions. Make them all different, make sure that meets_constraints accepts them, and keep them small, such as arrays or strings of up to 6 items and small numbers, so that your solver finishes at once. Aim for the places where solutions often go wrong, such as the smallest sizes allowed, the first and last positions, ties, repeated values, zeros and negative numbers. If fewer than ${EXTRA_INPUTS} valid inputs exist, list all of them, including the ones above.${retrySection}`;
+}
+
+/**
+ * Prompt for the referee, who decides about extra inputs on which the brute-force solver and the
+ * reference solutions disagree. It does not tell which answer came from where.
+ */
+export function buildRefereePrompt(question, meta, disputes) {
+  const list = disputes.map(
+    ({ args, answers }, i) => `${i + 1}. ${args}\n${answers.map((answer, j) => `   ${LETTERS[j]}: ${answer}`).join('\n')}`,
+  );
+  return `Several programs were written for a LeetCode problem, and they give different answers for the arguments below. Judge every set of arguments and its answers by the statement alone.
+
+${describeProblem(question, meta)}
+
+ARGUMENTS, WITH THE ANSWERS THAT THE PROGRAMS GAVE:
+${list.join('\n')}
+
+REQUIREMENTS:
+1. Return ONLY a JSON object of the form { "verdicts": [{ "number": 1, "review": "<reasoning>", "allowed": <true or false>, "correct": ["<letter>", ...] }, ...] }, with a verdict for each of the ${disputes.length} sets of arguments and its fields in that order.
+2. "review" starts by comparing the arguments with every rule that the statement gives for them. Read the whole statement for these rules, because it often promises more than the limits at its end, such as that the numbers are sorted, that they are all different, or that an answer always exists. After that it works out the answer step by step.
+3. "allowed" is false when the arguments break one of those rules, which means that LeetCode would never use them as a test. Arguments that only lead to an answer such as false, -1, an empty list or "invalid" are allowed.
+4. "correct" lists the letters of all answers that the statement accepts for these arguments. That can be one letter, several, or none at all. Answers that differ only in an order that the statement leaves open are all correct.`;
 }
 
 /**
@@ -842,27 +877,9 @@ export function validateAndVerifyPuzzle(puzzle) {
   return errors;
 }
 
-/** Adds a function to the solver's code that tells whether arguments follow all of its rules. */
-function addConstraintCheck(code, rules) {
-  if (!Array.isArray(rules) || rules.length === 0 || !rules.every((rule) => typeof rule?.check === 'string')) {
-    throw new Error('Response did not contain "rules" that each have a "check".');
-  }
-  return `${code}
-
-import copy, json
-def _leetle_load(source):
-    scope = dict(globals())
-    exec(source, scope)
-    return scope["check"]
-_leetle_checks = [_leetle_load(source) for source in json.loads(${JSON.stringify(JSON.stringify(rules.map(({ check }) => check)))})]
-def _leetle_is_valid(*args):
-    return all(check(*copy.deepcopy(args)) for check in _leetle_checks)
-`;
-}
-
 /**
  * Keeps the extra inputs that are all different and respect the constraints. The model that made
- * them up also writes the checks, because an impossible input could reject a good puzzle.
+ * them up also writes the check, because an impossible input could reject a good puzzle.
  */
 function selectExtraInputs(inputs, code, meta) {
   if (!Array.isArray(inputs)) throw new Error('Response did not contain an "inputs" array.');
@@ -870,16 +887,18 @@ function selectExtraInputs(inputs, code, meta) {
     .map((named) => meta.params.map(({ name }) => named?.[name]))
     .filter((input) => !input.includes(undefined));
   const different = [...new Set(complete.map((input) => JSON.stringify(input)))].map((json) => ({ input: JSON.parse(json) }));
-  const results = runPython(code, '_leetle_is_valid', different);
+  // bool() also covers a check that ends in re.fullmatch, which returns a match or None.
+  const check = `${code}\n\ndef _leetle_check(*args):\n    return bool(meets_constraints(*args))\n`;
+  const results = runPython(check, '_leetle_check', different);
   const extras = different.filter((_, i) => results[i]?.output);
   if (extras.length < MIN_EXTRA_INPUTS) {
     const refused = different.findIndex((_, i) => !results[i]?.output);
     const example =
       refused === -1
         ? ''
-        : ` For example, the checks gave ${describeResult(results[refused])} for ${JSON.stringify(different[refused].input)}.`;
+        : ` For example, it gave ${describeResult(results[refused])} for ${JSON.stringify(different[refused].input)}.`;
     throw new Error(
-      `Only ${extras.length} of the ${inputs.length} "inputs" are different objects that name every parameter and follow the "rules", and at least ${MIN_EXTRA_INPUTS} are needed.${example}`,
+      `Only ${extras.length} of the ${inputs.length} "inputs" are different objects that name every parameter and that meets_constraints accepts, and at least ${MIN_EXTRA_INPUTS} are needed.${example}`,
     );
   }
   return extras;
@@ -934,8 +953,10 @@ function varyInputs(inputs) {
 function answerVariations(extras, code, functionName, timeoutMs) {
   const variations = varyInputs(extras.map(({ input }) => input));
   const solver = `${code}
+
+import copy
 def _leetle_answer(*args):
-    return ${functionName}(*args) if _leetle_is_valid(*args) else None
+    return ${functionName}(*args) if meets_constraints(*copy.deepcopy(args)) else None
 `;
   const results = runPython(solver, '_leetle_answer', variations, { timeoutMs });
   return results.flatMap(({ output }, i) => (output == null ? [] : [{ ...variations[i], answer: output }]));
@@ -948,9 +969,46 @@ function findMismatches(puzzle, meta, extras, timeoutMs) {
     const results = runs.map((run) => (run.results ? run.results[i] : { error: run.failure }));
     // A solution that hangs on one input has no result for those after it, and only the first counts.
     if (results.every((result) => !result || isCorrect(result, answer, puzzle.compareMode))) return [];
-    const args = meta.params.map(({ name }, j) => `${name} = ${JSON.stringify(input[j])}`).join(', ');
-    const outcomes = results.map((result, j) => `${runs[j].lang} gave ${describeResult(result)}`).join(', ');
-    return { args, answer: JSON.stringify(answer), outcomes };
+    return {
+      args: meta.params.map(({ name }, j) => `${name} = ${JSON.stringify(input[j])}`).join(', '),
+      answer: JSON.stringify(answer),
+      outcomes: runs.flatMap(({ lang }, j) => (results[j] ? [{ lang, answer: describeResult(results[j]) }] : [])),
+    };
+  });
+}
+
+/**
+ * Has a referee judge the extra inputs on which the solver and the reference solutions disagree,
+ * and returns those that show a mistake in the solutions. The others may break a rule that the
+ * solver overlooked, or the solver itself may be wrong. An input counts as a mistake unless the
+ * referee clears it, so an unclear answer never lets a puzzle through.
+ */
+async function askReferee(question, meta, mismatches, generate) {
+  if (mismatches.length === 0) return [];
+  const readable = mismatches.filter((mismatch) => JSON.stringify(mismatch).length <= MAX_DISPUTE_LENGTH);
+  if (readable.length === 0) return mismatches.slice(0, MAX_DISPUTES);
+  // Half of them are the first ones, because the inputs that the model made up itself come first and
+  // those rarely break a rule. The other half is spread over the rest of the list.
+  const half = MAX_DISPUTES / 2;
+  const rest = readable.slice(half);
+  const step = Math.ceil(rest.length / half);
+  const disputes = [...readable.slice(0, half), ...rest.filter((_, i) => i % step === 0)].map((dispute, i) => {
+    const answers = [...new Set([dispute.answer, ...dispute.outcomes.map(({ answer }) => answer)])];
+    // The order alternates, so that a habit of picking the first answer does not favour either side.
+    return { ...dispute, answers: i % 2 ? answers.reverse() : answers };
+  });
+
+  let verdicts;
+  try {
+    ({ verdicts } = await generate(buildRefereePrompt(question, meta, disputes)));
+  } catch (err) {
+    if (err instanceof GeminiHttpError) throw err;
+    console.warn(`The referee's response could not be used: ${err.message}`);
+  }
+  return disputes.filter(({ answers, outcomes }, i) => {
+    const verdict = Array.isArray(verdicts) ? verdicts.find((entry) => entry?.number === i + 1) : null;
+    const isCorrectAnswer = ({ answer }) => verdict?.correct?.includes?.(LETTERS[answers.indexOf(answer)]);
+    return verdict?.allowed !== false && !outcomes.every(isCorrectAnswer);
   });
 }
 
@@ -958,10 +1016,9 @@ function findMismatches(puzzle, meta, extras, timeoutMs) {
  * Second, independent layer of verification. A separate model call writes a brute-force solver
  * without seeing the expected values or the reference solutions; the puzzle is rejected unless
  * that solver reproduces every expected value and agrees with the reference solutions on the extra
- * inputs that come with it and on variations of them. The solver is regenerated, up to
- * maxSolverAttempts in total, when a response crashes, times out, returns nothing or brings too few
- * inputs. The same goes for a disagreement on extra inputs, because its checks may have let through
- * inputs that break a rule.
+ * inputs that come with it and on variations of them. When they disagree on those, a referee
+ * decides. A solver that crashes, times out, returns nothing or brings too few inputs is
+ * regenerated, up to maxSolverAttempts, before the puzzle is rejected as unverifiable.
  */
 export async function crossCheckWithIndependentSolver(
   puzzle,
@@ -969,24 +1026,23 @@ export async function crossCheckWithIndependentSolver(
   meta,
   generateSolver,
   {
-    maxSolverAttempts = 3,
+    maxSolverAttempts = 2,
     variationsTimeoutMs = VARIATIONS_TIMEOUT_MS,
     solutionsTimeoutMs = INDEPENDENT_SOLVER_TIMEOUT_MS,
   } = {},
 ) {
   const tests = puzzle.tests.map((tc) => ({ id: tc.id, input: tc.input }));
-  let failure = null;
-  let feedback = null;
+  let runFailure = null;
 
   for (let attempt = 1; attempt <= maxSolverAttempts; attempt++) {
     let answers;
     let extras;
     try {
-      const response = await generateSolver(buildIndependentSolverPrompt(question, meta, tests, feedback));
-      if (typeof response?.python !== 'string' || !response.python.trim()) {
+      const response = await generateSolver(buildIndependentSolverPrompt(question, meta, tests, runFailure));
+      const code = response?.python;
+      if (typeof code !== 'string' || !code.trim()) {
         throw new Error('Response did not contain a "python" solver.');
       }
-      const code = addConstraintCheck(response.python, response.rules);
       const chosen = selectExtraInputs(response.inputs, code, meta);
       const cases = [...tests, ...chosen];
       const results = runPython(code, puzzle.pythonFunctionName, cases, {
@@ -1005,9 +1061,8 @@ export async function crossCheckWithIndependentSolver(
       ];
     } catch (err) {
       if (err instanceof GeminiHttpError) throw err;
-      failure = `Independent brute-force check could not run, so the tests are unverified: ${err.message}`;
-      feedback = `YOUR PREVIOUS ANSWER COULD NOT BE USED:\n${err.message}\nReturn a complete new answer without this problem.`;
-      console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} could not be used: ${err.message}`);
+      runFailure = err.message;
+      console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} could not be used: ${runFailure}`);
       continue;
     }
 
@@ -1022,26 +1077,30 @@ export async function crossCheckWithIndependentSolver(
     if (errors.length > 0) return { ok: false, errors };
 
     const mismatches = findMismatches(puzzle, meta, extras, solutionsTimeoutMs);
-    if (mismatches.length === 0) {
-      console.log(`The independent solver agrees on all 5 tests and ${extras.length} extra inputs.`);
-      return { ok: true, errors: [] };
+    const mistakes = await askReferee(question, meta, mismatches, generateSolver);
+    if (mistakes.length > 0) {
+      errors.push(
+        [
+          `Independent check failed: a brute-force solver written without seeing your solutions disagrees with them on ${mismatches.length} of ${extras.length} extra inputs that your tests do not cover, such as:`,
+          ...mistakes.map(({ args, answer, outcomes }) => {
+            const others = outcomes.map((outcome) => `${outcome.lang} gave ${outcome.answer}`).join(', ');
+            return `- ${args}: the solver gave ${answer}, ${others}`.slice(0, MAX_DISPUTE_LENGTH);
+          }),
+          'Re-derive these answers from the problem statement and fix the reference solutions, which must be right for every valid input.',
+        ].join('\n'),
+      );
+      return { ok: false, errors };
     }
-    const examples = mismatches.slice(0, 5);
-    failure = [
-      `Independent check failed on ${mismatches.length} of ${extras.length} extra inputs that your tests do not cover. A brute-force solver written without seeing your solutions disagrees with them:`,
-      ...examples.map(({ args, answer, outcomes }) => `- ${args}: the solver gave ${answer}, ${outcomes}`),
-      'Re-derive these answers from the problem statement and fix the reference solutions, which must be right for every valid input.',
-    ].join('\n');
-    // The answers of the reference solutions stay hidden, so that the solver cannot copy a mistake.
-    feedback = [
-      'YOUR PREVIOUS ANSWER NEEDS A SECOND LOOK. Your checks accept these arguments, but the code that you audit disagrees with your solver about them:',
-      ...examples.map(({ args, answer }) => `- ${args}: your solver returned ${answer}`),
-      'Return a complete new answer. Start it with one more field, "review", which goes through these arguments one by one. Compare each with the whole statement, say which rules it breaks, if any, and work out every answer that the statement would accept. Then, if it breaks a rule or has several correct answers, correct the checks so that they refuse it. If it is valid, keep accepting it and make sure that your solver is right, because the audited code may well be wrong.',
-    ].join('\n');
-    console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} disagrees with the solutions:\n${failure}`);
+    console.log(
+      `The independent solver agrees on all 5 tests and ${extras.length - mismatches.length} of ${extras.length} extra inputs.${mismatches.length > 0 ? ' The referee found no mistake in the other ones.' : ''}`,
+    );
+    return { ok: true, errors };
   }
 
-  return { ok: false, errors: [failure] };
+  return {
+    ok: false,
+    errors: [`Independent brute-force check could not run, so the tests are unverified: ${runFailure}`],
+  };
 }
 
 export async function synthesizeAndVerify(question, meta, maxAttempts = 2, deps = {}) {
