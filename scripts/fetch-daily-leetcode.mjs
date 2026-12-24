@@ -12,8 +12,9 @@
  *      and the test inputs only (it never sees the expected values or the reference solutions).
  *      Its outputs must match every expected value too. This catches tests that only agree with a
  *      bug shared by all three generated reference solutions. The same call supplies about 20 extra
- *      small inputs, and the reference solutions must match the solver on those as well. This catches
- *      bugs that the five tests miss. The extra inputs are not stored.
+ *      small inputs, and the reference solutions must match the solver on those and on random
+ *      variations of them. This catches bugs that the five tests miss. The extra inputs are not
+ *      stored.
  *   3. The real game, opened in Chrome, must accept a solution in all six languages. The C, C++ and
  *      Java solutions are written at this point, along with the explanation shown after the game.
  *
@@ -43,6 +44,8 @@ const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_VERIFIER_MODEL = process.env.GEMINI_VERIFIER_MODEL || GEMINI_MODEL;
 const INDEPENDENT_SOLVER_TIMEOUT_MS = 20_000;
+// Much shorter, so that the reference solutions can surely get through everything the solver answers.
+const VARIATIONS_TIMEOUT_MS = 3_000;
 const EXTRA_INPUTS = 20;
 // Some problems have very few valid inputs. Generate Parentheses, for example, has eight.
 const MIN_EXTRA_INPUTS = 8;
@@ -403,8 +406,8 @@ STRICT REQUIREMENTS:
  * Prompt for the independent cross-check. It deliberately carries only the original LeetCode
  * statement, the signature and the test inputs: never the expected values, the generated
  * reference solutions, or the generated description, so a mistake in those cannot leak in.
- * The answer also brings extra inputs and a function that checks them, and variations of them,
- * against the constraints.
+ * The answer also brings extra inputs, and a check for every rule that valid inputs follow. Each rule
+ * stands next to its check, because models skip the harder rules when one function checks them all.
  */
 export function buildIndependentSolverPrompt(question, meta, tests, feedback = null) {
   const pyFnName = toSnakeCase(meta.name);
@@ -428,14 +431,14 @@ THE FUNCTION WILL BE CALLED WITH THESE POSITIONAL ARGUMENTS:
 ${inputs}
 
 REQUIREMENTS:
-1. Return ONLY a JSON object of the form { "rules": ["<rule>", ...], "python": "<complete standalone def ${pyFnName}(...) and def meets_constraints(...)>", "inputs": [${inputShape}, ...] }, with its fields in that order.
-2. Python 3, with a standalone solver named exactly ${pyFnName}. No class, no self, no imports. These names are already available: collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any.
+1. Return ONLY a JSON object of the form { "rules": [{ "rule": "<rule>", "check": "<complete standalone def check(...)>" }, ...], "python": "<complete standalone def ${pyFnName}(...)>", "inputs": [${inputShape}, ...] }, with its fields in that order.
+2. Python 3, with one standalone solver named exactly ${pyFnName}. No class, no self, no imports. These names are already available: collections, Counter, defaultdict, deque, heapq, bisect, itertools, functools, math, re, List, Dict, Set, Tuple, Optional, Any.
 3. Follow the statement literally: enumerate every candidate (every subarray, subset, choice, replacement or ordering the rules allow) and check each one directly against the rules. Avoid clever shortcuts such as greedy choices, two pointers or tricky dynamic programming, unless plain enumeration could not finish within 2 seconds on the arguments above. In that case use the simplest method that can.
 4. Respect every rule in the statement exactly, including limits on values (integers versus real numbers, distinct versus repeated, inclusive versus exclusive bounds).
 5. Return a plain JSON-serialisable value of the stated return type. Never hardcode answers for the arguments above: the function must work for any valid input.
-6. "rules" lists every rule that valid arguments follow. Read the whole statement for them, because it often promises more than the limits at its end, such as that the numbers are sorted, that they are all different, or that an answer always exists. If some arguments have more than one correct answer, add the rule that there is only one. Answers that differ only in an order that the statement leaves open count as one.
-7. meets_constraints takes the same parameters as the solver, and returns True only when the arguments follow all of those rules. Write one check for every rule, under a comment that repeats the rule, even when the check takes a loop or a search. The function will pick the valid ones out of thousands of random variations of your inputs, so a rule without a check would get correct code rejected.
-8. "inputs" holds ${EXTRA_INPUTS} more sets of arguments that you make up, each one an object with every parameter by name. Your solver and the code being audited will both run on them, to find mistakes that the arguments above miss. Make them all different, make sure that meets_constraints accepts them, and keep them small, such as arrays or strings of up to 6 items and small numbers, so that your solver finishes at once. Aim for the places where solutions often go wrong, such as the smallest sizes allowed, the first and last positions, ties, repeated values, zeros and negative numbers. If fewer than ${EXTRA_INPUTS} valid inputs exist, list all of them, including the ones above.${feedback ? `\n\n${feedback}` : ''}`;
+6. "rules" lists every rule that valid arguments follow. Read the whole statement for them, because it often promises more than the limits at its end, such as that the numbers are sorted, that they are all different, or that an answer always exists. The last rule is always that only one answer is correct, where answers that differ only in an order that the statement leaves open count as one.
+7. Each "check" takes the same parameters as the solver, and returns True only when they follow its rule. Write the real check, even when that takes a loop or a search. For the last rule, count the answers that the statement would accept, or return True if there can never be more than one. The checks will pick the valid ones out of thousands of random variations of your inputs, so a check that lets an invalid one through would get correct code rejected.
+8. "inputs" holds ${EXTRA_INPUTS} more sets of arguments that you make up, each one an object with every parameter by name. Your solver and the code being audited will both run on them, to find mistakes that the arguments above miss. Write the values out in plain JSON, without expressions. Make them all different, make sure that they follow the rules, and keep them small, such as arrays or strings of up to 6 items and small numbers, so that your solver finishes at once. Aim for the places where solutions often go wrong, such as the smallest sizes allowed, the first and last positions, ties, repeated values, zeros and negative numbers. If fewer than ${EXTRA_INPUTS} valid inputs exist, list all of them, including the ones above.${feedback ? `\n\n${feedback}` : ''}`;
 }
 
 /**
@@ -647,10 +650,11 @@ function sameAnswer(a, b, compareMode) {
 }
 
 /**
- * Each result holds the output for one test, or the error that the code raised on it. The tests
- * share one time limit, so a solution that never finishes cannot use it up thousands of times.
+ * Each result holds the output for one test, or the error that the code raised on it. All the tests
+ * share one time limit. When it runs out, the test that was running gets an error and the ones
+ * after it get no result.
  */
-function runJsInVm(code, functionName, tests) {
+function runJsInVm(code, functionName, tests, { timeoutMs = 2500 } = {}) {
   const ctx = vm.createContext({
     Math,
     Number,
@@ -676,7 +680,6 @@ function runJsInVm(code, functionName, tests) {
   ctx.__fn = script.runInContext(ctx, { timeout: 2500 });
   ctx.__inputs = JSON.stringify(tests.map((tc) => tc.input));
   ctx.__results = [];
-  let failure;
   try {
     vm.runInContext(
       `for (const input of JSON.parse(__inputs)) {
@@ -687,19 +690,16 @@ function runJsInVm(code, functionName, tests) {
         }
       }`,
       ctx,
-      { timeout: 2500 },
+      { timeout: timeoutMs },
     );
   } catch (err) {
-    failure = String(err?.message || err);
+    ctx.__results.push(JSON.stringify({ error: String(err?.message || err) }));
   }
-  return tests.map((_, i) => (i in ctx.__results ? JSON.parse(ctx.__results[i]) : { error: failure }));
+  return Array.from(ctx.__results, (json) => JSON.parse(json));
 }
 
-/**
- * Returns results in the same form as runJsInVm, or throws if the code did not get through all the
- * tests. With `partial` it returns the results that were ready by then instead.
- */
-function runPython(code, functionName, tests, { timeoutMs = 5000, partial = false } = {}) {
+/** Returns results in the same form as runJsInVm. */
+function runPython(code, functionName, tests, { timeoutMs = 5000 } = {}) {
   const driver = `
 import sys, json, collections, heapq, bisect, itertools, functools, math, re
 from typing import List, Dict, Set, Tuple, Optional, Any
@@ -735,7 +735,7 @@ fn = ns[${JSON.stringify(functionName)}]
 for args in tests:
     try:
         result = json.dumps({"output": _norm(fn(*args))}, allow_nan=False)
-    except Exception as e:
+    except BaseException as e:
         result = json.dumps({"error": f"{type(e).__name__}: {e}"})
     print(result, flush=True)
 `;
@@ -752,11 +752,8 @@ for args in tests:
       }),
     );
   } catch (err) {
-    const finished = parse(err.stdout ?? '');
-    if (partial) return finished;
     if (err.code === 'ETIMEDOUT' || err.signal === 'SIGTERM') {
-      const input = JSON.stringify(tests[finished.length]?.input) ?? '';
-      throw new Error(`timed out after ${timeoutMs / 1000}s on ${input.slice(0, 200)}`);
+      return [...parse(err.stdout ?? ''), { error: `timed out after ${timeoutMs / 1000}s` }];
     }
     // The message of a failed command repeats the whole program, so prefer what Python printed.
     throw new Error((err.stderr?.trim() || err.message).slice(-600));
@@ -764,18 +761,18 @@ for args in tests:
 }
 
 /** Runs the JavaScript, TypeScript and Python solutions. A failure means that nothing ran at all. */
-function runSolutions(puzzle, cases) {
+function runSolutions(puzzle, cases, options) {
   const { functionName, pythonFunctionName, referenceSolution } = puzzle;
   const runs = {
-    JavaScript: () => runJsInVm(referenceSolution.javascript, functionName, cases),
+    JavaScript: () => runJsInVm(referenceSolution.javascript, functionName, cases, options),
     TypeScript: () => {
       const { code } = transform(referenceSolution.typescript, {
         transforms: ['typescript'],
         disableESTransforms: true,
       });
-      return runJsInVm(code, functionName, cases);
+      return runJsInVm(code, functionName, cases, options);
     },
-    Python: () => runPython(referenceSolution.python, pythonFunctionName, cases),
+    Python: () => runPython(referenceSolution.python, pythonFunctionName, cases, options),
   };
   return Object.entries(runs).map(([lang, run]) => {
     try {
@@ -787,11 +784,11 @@ function runSolutions(puzzle, cases) {
 }
 
 function isCorrect(result, expected, compareMode) {
-  return !result.error && sameAnswer(result.output, expected, compareMode);
+  return Boolean(result) && !result.error && sameAnswer(result.output, expected, compareMode);
 }
 
-function describeResult({ output, error }) {
-  return error ?? JSON.stringify(output);
+function describeResult(result) {
+  return result ? (result.error ?? JSON.stringify(result.output)) : 'nothing';
 }
 
 export function validateAndVerifyPuzzle(puzzle) {
@@ -845,9 +842,27 @@ export function validateAndVerifyPuzzle(puzzle) {
   return errors;
 }
 
+/** Adds a function to the solver's code that tells whether arguments follow all of its rules. */
+function addConstraintCheck(code, rules) {
+  if (!Array.isArray(rules) || rules.length === 0 || !rules.every((rule) => typeof rule?.check === 'string')) {
+    throw new Error('Response did not contain "rules" that each have a "check".');
+  }
+  return `${code}
+
+import copy, json
+def _leetle_load(source):
+    scope = dict(globals())
+    exec(source, scope)
+    return scope["check"]
+_leetle_checks = [_leetle_load(source) for source in json.loads(${JSON.stringify(JSON.stringify(rules.map(({ check }) => check)))})]
+def _leetle_is_valid(*args):
+    return all(check(*copy.deepcopy(args)) for check in _leetle_checks)
+`;
+}
+
 /**
  * Keeps the extra inputs that are all different and respect the constraints. The model that made
- * them up also writes the check, because an impossible input could reject a good puzzle.
+ * them up also writes the checks, because an impossible input could reject a good puzzle.
  */
 function selectExtraInputs(inputs, code, meta) {
   if (!Array.isArray(inputs)) throw new Error('Response did not contain an "inputs" array.');
@@ -855,18 +870,16 @@ function selectExtraInputs(inputs, code, meta) {
     .map((named) => meta.params.map(({ name }) => named?.[name]))
     .filter((input) => !input.includes(undefined));
   const different = [...new Set(complete.map((input) => JSON.stringify(input)))].map((json) => ({ input: JSON.parse(json) }));
-  // bool() also covers a check that ends in re.fullmatch, which returns a match or None.
-  const check = `${code}\n\ndef _leetle_check(*args):\n    return bool(meets_constraints(*args))\n`;
-  const results = runPython(check, '_leetle_check', different);
-  const extras = different.filter((_, i) => results[i].output);
+  const results = runPython(code, '_leetle_is_valid', different);
+  const extras = different.filter((_, i) => results[i]?.output);
   if (extras.length < MIN_EXTRA_INPUTS) {
-    const refused = results.findIndex(({ output }) => !output);
+    const refused = different.findIndex((_, i) => !results[i]?.output);
     const example =
       refused === -1
         ? ''
-        : ` For example, it gave ${describeResult(results[refused])} for ${JSON.stringify(different[refused].input)}.`;
+        : ` For example, the checks gave ${describeResult(results[refused])} for ${JSON.stringify(different[refused].input)}.`;
     throw new Error(
-      `Only ${extras.length} of the ${inputs.length} "inputs" are different objects that name every parameter and that meets_constraints accepts, and at least ${MIN_EXTRA_INPUTS} are needed.${example}`,
+      `Only ${extras.length} of the ${inputs.length} "inputs" are different objects that name every parameter and follow the "rules", and at least ${MIN_EXTRA_INPUTS} are needed.${example}`,
     );
   }
   return extras;
@@ -921,21 +934,20 @@ function varyInputs(inputs) {
 function answerVariations(extras, code, functionName, timeoutMs) {
   const variations = varyInputs(extras.map(({ input }) => input));
   const solver = `${code}
-
-import copy
 def _leetle_answer(*args):
-    return ${functionName}(*args) if meets_constraints(*copy.deepcopy(args)) else None
+    return ${functionName}(*args) if _leetle_is_valid(*args) else None
 `;
-  const results = runPython(solver, '_leetle_answer', variations, { timeoutMs, partial: true });
+  const results = runPython(solver, '_leetle_answer', variations, { timeoutMs });
   return results.flatMap(({ output }, i) => (output == null ? [] : [{ ...variations[i], answer: output }]));
 }
 
 /** Finds the extra inputs for which a reference solution and the brute-force solver disagree. */
-function findMismatches(puzzle, meta, extras) {
-  const runs = runSolutions(puzzle, extras);
+function findMismatches(puzzle, meta, extras, timeoutMs) {
+  const runs = runSolutions(puzzle, extras, { timeoutMs });
   return extras.flatMap(({ input, answer }, i) => {
-    const results = runs.map((run) => run.results?.[i] ?? { error: run.failure });
-    if (results.every((result) => isCorrect(result, answer, puzzle.compareMode))) return [];
+    const results = runs.map((run) => (run.results ? run.results[i] : { error: run.failure }));
+    // A solution that hangs on one input has no result for those after it, and only the first counts.
+    if (results.every((result) => !result || isCorrect(result, answer, puzzle.compareMode))) return [];
     const args = meta.params.map(({ name }, j) => `${name} = ${JSON.stringify(input[j])}`).join(', ');
     const outcomes = results.map((result, j) => `${runs[j].lang} gave ${describeResult(result)}`).join(', ');
     return { args, answer: JSON.stringify(answer), outcomes };
@@ -948,15 +960,19 @@ function findMismatches(puzzle, meta, extras) {
  * that solver reproduces every expected value and agrees with the reference solutions on the extra
  * inputs that come with it and on variations of them. The solver is regenerated, up to
  * maxSolverAttempts in total, when a response crashes, times out, returns nothing or brings too few
- * inputs. The same goes for a disagreement on extra inputs, because its meets_constraints may have
- * let through inputs that break a rule.
+ * inputs. The same goes for a disagreement on extra inputs, because its checks may have let through
+ * inputs that break a rule.
  */
 export async function crossCheckWithIndependentSolver(
   puzzle,
   question,
   meta,
   generateSolver,
-  { maxSolverAttempts = 3, variationsTimeoutMs = 10_000 } = {},
+  {
+    maxSolverAttempts = 3,
+    variationsTimeoutMs = VARIATIONS_TIMEOUT_MS,
+    solutionsTimeoutMs = INDEPENDENT_SOLVER_TIMEOUT_MS,
+  } = {},
 ) {
   const tests = puzzle.tests.map((tc) => ({ id: tc.id, input: tc.input }));
   let failure = null;
@@ -967,16 +983,16 @@ export async function crossCheckWithIndependentSolver(
     let extras;
     try {
       const response = await generateSolver(buildIndependentSolverPrompt(question, meta, tests, feedback));
-      const code = response?.python;
-      if (typeof code !== 'string' || !code.trim()) {
+      if (typeof response?.python !== 'string' || !response.python.trim()) {
         throw new Error('Response did not contain a "python" solver.');
       }
+      const code = addConstraintCheck(response.python, response.rules);
       const chosen = selectExtraInputs(response.inputs, code, meta);
       const cases = [...tests, ...chosen];
       const results = runPython(code, puzzle.pythonFunctionName, cases, {
         timeoutMs: INDEPENDENT_SOLVER_TIMEOUT_MS,
       });
-      const unsolved = results.findIndex(({ output }) => output == null);
+      const unsolved = cases.findIndex((_, i) => results[i]?.output == null);
       if (unsolved !== -1) {
         throw new Error(
           `Solver gave ${describeResult(results[unsolved])} for ${JSON.stringify(cases[unsolved].input)}.`,
@@ -1005,7 +1021,7 @@ export async function crossCheckWithIndependentSolver(
     });
     if (errors.length > 0) return { ok: false, errors };
 
-    const mismatches = findMismatches(puzzle, meta, extras);
+    const mismatches = findMismatches(puzzle, meta, extras, solutionsTimeoutMs);
     if (mismatches.length === 0) {
       console.log(`The independent solver agrees on all 5 tests and ${extras.length} extra inputs.`);
       return { ok: true, errors: [] };
@@ -1018,9 +1034,9 @@ export async function crossCheckWithIndependentSolver(
     ].join('\n');
     // The answers of the reference solutions stay hidden, so that the solver cannot copy a mistake.
     feedback = [
-      'YOUR PREVIOUS ANSWER NEEDS A SECOND LOOK. The code that you audit disagrees with your solver about these arguments, which your meets_constraints accepts:',
+      'YOUR PREVIOUS ANSWER NEEDS A SECOND LOOK. Your checks accept these arguments, but the code that you audit disagrees with your solver about them:',
       ...examples.map(({ args, answer }) => `- ${args}: your solver returned ${answer}`),
-      'Compare each of them with the statement. If it breaks a rule or has more than one correct answer, add the missing check to meets_constraints. If it is valid, keep accepting it and make sure that your solver is right, because the audited code may well be wrong. Return a complete new answer.',
+      'Return a complete new answer. Start it with one more field, "review", which goes through these arguments one by one. Compare each with the whole statement, say which rules it breaks, if any, and work out every answer that the statement would accept. Then, if it breaks a rule or has several correct answers, correct the checks so that they refuse it. If it is valid, keep accepting it and make sure that your solver is right, because the audited code may well be wrong.',
     ].join('\n');
     console.warn(`Independent solver attempt ${attempt}/${maxSolverAttempts} disagrees with the solutions:\n${failure}`);
   }

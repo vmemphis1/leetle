@@ -45,7 +45,8 @@ describe('daily puzzle bank', () => {
   const { explanation, referenceSolution: { javascript, typescript, python, ...compiled }, ...rest } = puzzle;
   const draft = { ...rest, referenceSolution: { javascript, typescript, python } };
   const solver = {
-    python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)\ndef meets_constraints(nums): return len(nums) > 0',
+    rules: [{ rule: 'There is at least one number', check: 'def check(nums): return len(nums) > 0' }],
+    python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)',
     inputs: [[1], [1, 1], [1, 2], [2, 1, 2], [0, -1], [-1, -1], [3, 4, 5], [5, 4, 4]].map(nums => ({ nums })),
   };
   const finishing = { ...compiled, explanation };
