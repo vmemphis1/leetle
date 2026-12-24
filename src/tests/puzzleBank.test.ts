@@ -44,7 +44,10 @@ describe('daily puzzle bank', () => {
   // A new puzzle takes three answers: the first draft, a brute-force solver, then everything else.
   const { explanation, referenceSolution: { javascript, typescript, python, ...compiled }, ...rest } = puzzle;
   const draft = { ...rest, referenceSolution: { javascript, typescript, python } };
-  const solver = { python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)' };
+  const solver = {
+    python: 'def contains_duplicate(nums): return any(nums.count(x)>1 for x in nums)\ndef meets_constraints(nums): return len(nums) > 0',
+    inputs: [[1], [1, 1], [1, 2], [2, 1, 2], [0, -1], [-1, -1], [3, 4, 5], [5, 4, 4]].map(nums => ({ nums })),
+  };
   const finishing = { ...compiled, explanation };
 
   beforeEach(() => {
