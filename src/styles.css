@@ -1978,3 +1978,61 @@
     overflow-x: auto;
   }
 }
+
+/* One row needs about 590px once a score and "Sign in" are both showing */
+@media (max-width: 599px) {
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 8px;
+    padding-block: 8px;
+  }
+
+  .topbar__brand {
+    order: -1;
+  }
+
+  .topbar__right {
+    flex-basis: 100%;
+  }
+
+  .stat-chip {
+    margin-inline-end: auto;
+  }
+
+  .account-popover {
+    inset: 110px 12px auto auto;
+  }
+}
+
+/* The five tabs need about 430px with each icon beside its label */
+@media (max-width: 430px) {
+  .inspector__tabs {
+    display: grid;
+    overflow-x: visible;
+  }
+
+  .inspector-tab {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 6px 0;
+  }
+}
+
+/* Keep the tiles and mode switch on one line on the smallest phones */
+@media (max-width: 359px) {
+  .brand-tiles {
+    gap: 3px;
+  }
+
+  .brand-tile {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .mode-switch__btn {
+    padding-inline: 9px;
+  }
+}
