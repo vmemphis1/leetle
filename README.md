@@ -81,7 +81,7 @@ npm test
 ```
 
 ### Play Every Puzzle in Six Languages
-Builds the real site, opens it in Chrome and submits the reference solution for every built-in, published and reserve puzzle in JavaScript, TypeScript, Python, C, C++ and Java. It takes about 10 seconds per puzzle:
+Builds the real site, opens it in Chrome and submits the reference solution for every built-in, published and reserve puzzle in JavaScript, TypeScript, Python, C, C++ and Java. Pull requests run this check too. It takes about 10 seconds per puzzle:
 
 ```bash
 npm run verify:puzzles
