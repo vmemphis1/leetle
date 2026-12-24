@@ -19,9 +19,9 @@ jobs:
       matrix:
         include:
           - part: 1
-            puzzles: unique-morse-code-words validate-ip-address coin-change median-two-sorted top-k-frequent longest-substring palindromic-substrings bulb-switcher
+            puzzles: validate-ip-address product-except-self top-k-frequent find-all-groups-of-farmland
           - part: 2
-            puzzles: number-of-islands minimum-deletions-for-at-most-k-distinct-characters valid-anagram merge-intervals longest-consecutive trapping-rain-water climbing-stairs longest-increasing-subsequence
+            puzzles: merge-intervals number-of-islands kth-smallest-element-in-a-sorted-matrix longest-arithmetic-sequence-after-changing-at-most-one-element
     steps:
       - uses: actions/checkout@v6
         with:
@@ -98,7 +98,7 @@ jobs:
       - name: Make each puzzle from scratch without publishing it
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PUZZLES: decode-string summary-ranges generate-parentheses
+          PUZZLES: summary-ranges decode-string rotting-oranges
         run: |
           for slug in $PUZZLES; do
             if node --no-warnings scripts/fetch-daily-leetcode.mjs --slug "$slug" --date 2031-01-01 --force; then
