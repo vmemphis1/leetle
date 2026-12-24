@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        puzzles: [stored, new]
+        puzzles: [stored, tricky]
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
@@ -36,7 +36,7 @@ jobs:
         run: |
           # The same pipeline, with a few more of its functions made available.
           cp scripts/fetch-daily-leetcode.mjs scripts/trial-pipeline.mjs
-          echo 'export { checkCompatibility, fetchFallbackCandidateSlugs, fetchQuestionBySlug, loadStaticBuiltInSlugs };' >> scripts/trial-pipeline.mjs
+          echo 'export { checkCompatibility, fetchQuestionBySlug, generateWithGemini, toSnakeCase };' >> scripts/trial-pipeline.mjs
           cat > scripts/trial-record.mjs <<'EOF'
           // Prints every Gemini reply and leaves at least 8 seconds between requests.
           const send = globalThis.fetch;
@@ -68,62 +68,62 @@ jobs:
           cat > scripts/trial.mjs <<'EOF'
           import './trial-record.mjs';
           import { readFileSync, readdirSync } from 'node:fs';
-          import { checkCompatibility, fetchFallbackCandidateSlugs, fetchQuestionBySlug, loadStaticBuiltInSlugs, synthesizeAndVerify } from './trial-pipeline.mjs';
+          import { checkCompatibility, crossCheckWithIndependentSolver, fetchQuestionBySlug, generateWithGemini, toSnakeCase } from './trial-pipeline.mjs';
 
-          const stored = readdirSync('data/puzzles').map((file) => file.replace('.json', ''));
+          const stored = process.argv[2] === 'stored';
+          const slugs = stored
+            ? readdirSync('data/puzzles').map((file) => file.replace('.json', ''))
+            : [
+                'search-in-rotated-sorted-array', 'find-minimum-in-rotated-sorted-array', 'majority-element', 'gas-station',
+                'evaluate-reverse-polish-notation', 'find-the-town-judge', 'find-center-of-star-graph', 'redundant-connection',
+                'number-of-provinces', 'single-element-in-a-sorted-array', 'find-peak-element', 'set-mismatch', 'roman-to-integer',
+                'two-sum', 'top-k-frequent-elements', 'decode-string', 'longest-palindromic-substring', 'network-delay-time',
+              ];
+
+          // These puzzles have no solutions here, so every one of them ends in a disagreement. Only the replies matter.
+          function emptyPuzzle(question, meta) {
+            const python = toSnakeCase(meta.name);
+            return {
+              functionName: meta.name,
+              pythonFunctionName: python,
+              compareMode: 'exact',
+              referenceSolution: {
+                javascript: `function ${meta.name}() { return null; }`,
+                typescript: `function ${meta.name}(): any { return null; }`,
+                python: `def ${python}(*args): return None`,
+              },
+              tests: question.exampleTestcaseList.slice(0, 5).map((text, i) => ({
+                id: `t${i + 1}`, label: 'Example', input: text.split('\n').map((line) => JSON.parse(line)), expected: null,
+              })),
+            };
+          }
+
           const results = {};
-
-          // Returns false for a problem that the game does not support.
-          async function tryPuzzle(slug, attempts, deps) {
+          for (const slug of slugs) {
             globalThis.trialSlug = slug;
             const start = Date.now();
             let result;
             let meta;
+            let tests;
             try {
               const question = await fetchQuestionBySlug(slug);
               const compat = checkCompatibility(question);
               if (!compat.ok) {
                 console.log(`TRIAL ${slug}: SKIP ${compat.reason}`);
-                return false;
+                continue;
               }
               meta = compat.meta;
-              result = await synthesizeAndVerify(question, meta, attempts, deps);
+              const puzzle = stored ? JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8')) : emptyPuzzle(question, meta);
+              tests = puzzle.tests.map(({ input }) => input);
+              result = await crossCheckWithIndependentSolver(puzzle, question, meta, (prompt) => generateWithGemini(prompt, { temperature: 0 }));
             } catch (error) {
-              result = { ok: false, error: `${error.name}: ${error.message}` };
+              result = { ok: false, errors: [`${error.name}: ${error.message}`] };
             }
             results[slug] = result.ok ? 'PASS' : 'FAIL';
             console.log(`TRIAL ${slug}: ${results[slug]} (${Math.round((Date.now() - start) / 1000)}s)`);
-            console.log(`TRIAL_RESULT ${JSON.stringify({ slug, meta, ...result })}`);
-            return true;
-          }
-
-          if (process.argv[2] === 'stored') {
-            for (const slug of stored) {
-              const puzzle = JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
-              await tryPuzzle(slug, 1, { generatePuzzle: async () => puzzle });
-            }
-          } else {
-            // Always true, eight valid inputs, any order twice, several right answers, decimals, yes or no.
-            for (const slug of ['stone-game', 'generate-parentheses', 'combination-sum', 'longest-palindromic-substring', 'maximum-average-subarray-i', 'is-subsequence']) {
-              await tryPuzzle(slug, 2);
-            }
-            // The way the nightly refill picks its candidates.
-            const excluded = new Set([...stored, ...loadStaticBuiltInSlugs(), ...Object.keys(results)]);
-            for (let page = 0; page < 4; page++) {
-              const slugs = await fetchFallbackCandidateSlugs('2031-01-01', excluded, page, { Easy: 1, Medium: 1, Hard: 1 });
-              let tried = 0;
-              for (const slug of slugs) {
-                if (tried === 2) break;
-                if (await tryPuzzle(slug, 2)) tried++;
-              }
-            }
+            console.log(`TRIAL_RESULT ${JSON.stringify({ slug, meta, tests, ok: result.ok, error: result.errors.join('\n') })}`);
           }
           console.log(`TRIAL SUMMARY ${JSON.stringify(results)}`);
           EOF
       - name: Try the checks
         run: node --no-warnings scripts/trial.mjs ${{ matrix.puzzles }}
-      - name: Run the complete daily command without publishing
-        if: matrix.puzzles == 'new'
-        run: |
-          node --no-warnings --import ./scripts/trial-record.mjs scripts/fetch-daily-leetcode.mjs --slug asteroid-collision --date 2031-01-01 --force
-          node -p "'TRIAL_DAILY ' + JSON.stringify(JSON.parse(fs.readFileSync('data/puzzles/asteroid-collision.json', 'utf8')))"
