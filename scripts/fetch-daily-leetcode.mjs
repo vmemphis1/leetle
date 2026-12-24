@@ -460,7 +460,7 @@ REQUIREMENTS:
   "c": "<complete C solution>",
   "cpp": "<complete C++ solution>",
   "java": "<complete Java solution>",
-  "workings": "<how often each loop can run, how much work each pass does and how large each extra structure can get>",
+  "workings": "<how often each loop can run, how much work each pass does and how large each structure other than the returned answer can get>",
   "explanation": {
     "approach": "<name of the technique, 2 to 5 words>",
     "steps": ["<step 1>", "<step 2>", "<step 3>"],
@@ -473,7 +473,7 @@ REQUIREMENTS:
 4. Java is compiled as Java 21 for a small runtime. Use only common java.lang and java.util classes. Avoid streams, reflection and String.format.
 5. The explanation appears beside the solution in every language, so describe the idea and not one language's code. Write 3 or 4 steps in plain English for a beginner who could not solve the puzzle, and say why the idea works. Use short sentences without semicolons, dashes or brackets, and put code names and values in backticks. Match the style of this explanation of another puzzle:
 ${JSON.stringify(example)}
-6. time and space describe the solution above in its worst case and must follow from your workings. Use n for the size of the input. Give every other size that matters its own letter and say what it stands for, such as the length of an answer that can be much longer than the input. A size that can never pass a small fixed limit, such as the 26 letters of the alphabet, counts as constant. Space does not count the input or the returned answer. Write products like O(n · k) and powers like O(n²).${retrySection}`;
+6. time and space describe the solution above in its worst case and must follow from your workings. Use n for the size of the input. Give every other size that matters its own letter and say what it stands for, such as the length of an answer that can be much longer than the input. A size counts as constant only when no input can push it past a small fixed limit, such as one count for each of the 26 letters. Space does not count the input or the returned answer. Write products like O(n · k) and powers like O(n²).${retrySection}`;
 }
 
 class GeminiHttpError extends Error {}
