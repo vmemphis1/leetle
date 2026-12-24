@@ -179,14 +179,13 @@ describe('Daily sync: independent brute-force cross-check', () => {
     const solver = fakeSolver(solverResponse(bruteForcePy));
     const result = await crossCheckWithIndependentSolver(buggyPuzzle, question, meta, solver.generate);
     expect(result.ok).toBe(false);
-    expect(result.errors).toHaveLength(3);
+    expect(result.errors).toHaveLength(2);
     expect(result.errors[0]).toContain('t4 (Tricky Case)');
     expect(result.errors[0]).toContain('returned 5');
     expect(result.errors[0]).toContain('expects 4');
     expect(result.errors[1]).toContain('t5 (Stress Test)');
     expect(result.errors[1]).toContain('returned 10');
     expect(result.errors[1]).toContain('expects 9');
-    expect(result.errors[2]).toContain('extra inputs');
   });
 
   it('accepts a puzzle whose expected values match the independent solver', async () => {
@@ -351,7 +350,10 @@ def meets_constraints(nums):
     [4, 2, 30, 40], [10, 9, 8, 7], [1, 1, 2, 2, 3, 3], [2, 1, 2, 1, 2], [1, 10, 2, 9, 3], [7], [1, 2, 1, 2],
   ].map((nums) => ({ nums }));
   const check = (referenceSolution: object, response: object = solver, options = {}) =>
-    crossCheckWithIndependentSolver({ ...puzzle, referenceSolution }, question, puzzleMeta, async () => response, options);
+    crossCheckWithIndependentSolver({ ...puzzle, referenceSolution }, question, puzzleMeta, async () => response, {
+      maxSolverAttempts: 1,
+      ...options,
+    });
 
   it('catches the faulty 16 December solutions, which pass all five tests', async () => {
     expect(validateAndVerifyPuzzle({ ...puzzle, referenceSolution: faulty })).toEqual([]);
@@ -393,14 +395,19 @@ def meets_constraints(nums):
     ['unordered2d', '[row[::-1] for row in value[::-1]]', (n: number) => [[n, n + 1], [n + 2]]],
     ['float', 'value + 1e-9', (n: number) => n / 10],
   ])('compares answers the way the game does in %s mode', async (compareMode, answer, value) => {
+    const tests = [0, 1, 2, 3, 4].map(value);
     const response = {
-      python: `def echo(value):\n    return ${answer}\n\ndef meets_constraints(value):\n    return True`,
+      python: `def echo(value):
+    return value if value in ${JSON.stringify(tests)} else ${answer}
+
+def meets_constraints(value):
+    return True`,
       inputs: Array.from({ length: 8 }, (_, n) => ({ nums: value(n + 5) })),
     };
     const compare = (mode: string) =>
-      crossCheckWithIndependentSolver(echoPuzzle([0, 1, 2, 3, 4].map(value), mode), question, meta, async () => response);
+      crossCheckWithIndependentSolver(echoPuzzle(tests, mode), question, meta, async () => response);
     expect(await compare(compareMode)).toEqual({ ok: true, errors: [] });
-    expect((await compare('exact')).errors.at(-1)).toContain('extra inputs');
+    expect((await compare('exact')).errors).toEqual([expect.stringContaining('extra inputs')]);
   });
 
   it('leaves out inputs that break the constraints', async () => {
@@ -408,6 +415,31 @@ def meets_constraints(nums):
     const python = solver.python.replace('len(nums) >= 1', 'nums == sorted(nums)');
     const sorted = [[1], [1, 1], [1, 2], [0, 5], [1, 2, 3], [2, 2, 9], [-1, 0, 0], [-3, 1, 4, 4]].map((nums) => ({ nums }));
     expect(await check(faulty, { python, inputs: [...solver.inputs, ...sorted] })).toEqual({ ok: true, errors: [] });
+  });
+
+  it('has the solver take a second look when only extra inputs disagree', async () => {
+    // The first response forgets a rule, so it runs the solutions on inputs that they do not have to support.
+    const python = solver.python.replace('len(nums) >= 1', 'nums == sorted(nums)');
+    const sorted = [[1], [1, 1], [1, 2], [0, 5], [1, 2, 3], [2, 2, 9], [-1, 0, 0], [-3, 1, 4, 4]].map((nums) => ({ nums }));
+    const { prompts, generate } = fakeSolver(solver, { python, inputs: sorted });
+    const result = await crossCheckWithIndependentSolver(
+      { ...puzzle, referenceSolution: faulty }, question, puzzleMeta, generate,
+    );
+    expect(result).toEqual({ ok: true, errors: [] });
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).not.toContain('SECOND LOOK');
+    expect(prompts[1]).toContain('- nums = [5,1,2,3]: your solver returned 4\n');
+    expect(prompts[1]).not.toMatch(/JavaScript|gave 3/);
+  });
+
+  it('rejects the puzzle when the solver stands by its answers', async () => {
+    const { prompts, generate } = fakeSolver(solver, solver, solver);
+    const result = await crossCheckWithIndependentSolver(
+      { ...puzzle, referenceSolution: faulty }, question, puzzleMeta, generate,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([expect.stringMatching(/on \d+ of \d+ extra inputs/)]);
+    expect(prompts).toHaveLength(3);
   });
 
   it('copes with a rule check that changes its arguments', async () => {
@@ -437,8 +469,7 @@ def meets_constraints(nums):
       { ...solver, inputs: Array(20).fill({ nums: [1, 2] }) },
       solver,
     );
-    const options = { maxSolverAttempts: 3 };
-    const recovered = await crossCheckWithIndependentSolver(puzzle, question, puzzleMeta, recovers.generate, options);
+    const recovered = await crossCheckWithIndependentSolver(puzzle, question, puzzleMeta, recovers.generate);
     expect(recovered.ok).toBe(true);
     expect(recovers.prompts[1]).toContain('did not contain an "inputs" array');
     expect(recovers.prompts[2]).toContain('Only 1 of the 20 "inputs"');
