@@ -155,6 +155,8 @@
   p,
   ul,
   ol,
+  dl,
+  dd,
   pre {
     margin: 0;
   }
@@ -811,15 +813,18 @@
     font-size: 0.92rem;
     color: var(--text-secondary);
     line-height: 1.6;
+  }
 
-    & code {
-      font-size: 0.85em;
-      padding: 0.1em 0.4em;
-      border-radius: 5px;
-      background-color: var(--surface-subtle);
-      color: var(--text-primary);
-      border: 1px solid var(--border-subtle);
-    }
+  .problem-description code,
+  .explanation code {
+    font-size: 0.85em;
+    padding: 0.1em 0.4em;
+    border-radius: 5px;
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .prompt-examples {
@@ -1578,6 +1583,61 @@
     overflow-x: auto;
     font-size: 0.78rem;
     line-height: 1.55;
+  }
+
+  .explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 10px 4px;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+
+    & code {
+      background-color: var(--surface-card);
+    }
+  }
+
+  .explanation__approach {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .explanation__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline-start: 20px;
+  }
+
+  .explanation__complexity {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .complexity {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .complexity__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .complexity__order {
+    font-family: var(--font-mono);
+    font-weight: 700;
   }
 
   /* Attempt distribution bars */
