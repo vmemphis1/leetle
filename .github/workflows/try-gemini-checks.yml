@@ -11,13 +11,8 @@ permissions:
 
 jobs:
   trial:
-    name: Try ${{ matrix.puzzles }} puzzles
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        puzzles: [stored, tricky]
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
@@ -36,16 +31,18 @@ jobs:
         run: |
           # The same pipeline, with a few more of its functions made available.
           cp scripts/fetch-daily-leetcode.mjs scripts/trial-pipeline.mjs
-          echo 'export { checkCompatibility, fetchQuestionBySlug, generateWithGemini, toSnakeCase };' >> scripts/trial-pipeline.mjs
+          # Python is left out, because these solutions only exist in JavaScript.
+          sed -i '/^    Python: () => runPython(referenceSolution/d' scripts/trial-pipeline.mjs
+          echo 'export { checkCompatibility, fetchQuestionBySlug, generateWithGemini, runJsInVm, toSnakeCase };' >> scripts/trial-pipeline.mjs
           cat > scripts/trial-record.mjs <<'EOF'
-          // Prints every Gemini reply and leaves at least 8 seconds between requests.
+          // Prints every Gemini reply and leaves at least 5 seconds between requests.
           const send = globalThis.fetch;
           let next = 0;
           globalThis.fetch = async (url, options) => {
             if (!String(url).includes('generativelanguage')) return send(url, options);
             await new Promise((done) => setTimeout(done, Math.max(0, next - Date.now())));
             const start = Date.now();
-            next = start + 8000;
+            next = start + 5000;
             const response = await send(url, options);
             const reply = await response.clone().json().catch(() => ({}));
             const [candidate] = reply.candidates ?? [];
@@ -54,7 +51,8 @@ jobs:
             console.log(`TRIAL_REPLY ${JSON.stringify({
               slug: globalThis.trialSlug,
               kind,
-              retry: options.body.includes('YOUR PREVIOUS ANSWER') || options.body.includes('PREVIOUS GENERATION FAILED'),
+              retry: options.body.includes('YOUR PREVIOUS ANSWER'),
+              feedback: JSON.parse(options.body).contents[0].parts[0].text.split('YOUR PREVIOUS ANSWER ')[1],
               status: response.status,
               seconds: (Date.now() - start) / 1000,
               finish: candidate?.finishReason,
@@ -65,46 +63,80 @@ jobs:
             return response;
           };
           EOF
+          cat > scripts/trial-cases.mjs <<'EOF'
+          // Typical, correct solutions. "tests" is only given where the statement's examples have several right answers.
+          const right = {
+            'find-minimum-in-rotated-sorted-array': { source: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] > nums[r]) l = m + 1; else r = m; } return nums[l]; }` },
+            'longest-palindromic-substring': { tests: [['cbbd'], ['a'], ['racecar'], ['abacdfgdcabba'], ['zzz']], source: `(s) => { let best = ''; for (let i = 0; i < s.length; i++) for (const [a, b] of [[i, i], [i, i + 1]]) { let l = a, r = b; while (l >= 0 && r < s.length && s[l] === s[r]) { l--; r++; } if (r - l - 1 > best.length) best = s.slice(l + 1, r); } return best; }` },
+            'find-peak-element': { tests: [[[1, 2, 3, 1]], [[1]], [[1, 2]], [[2, 1]], [[1, 3, 5, 4, 2]]], source: `(nums) => { let l = 0, r = nums.length - 1; while (l < r) { const m = (l + r) >> 1; if (nums[m] < nums[m + 1]) l = m + 1; else r = m; } return l; }` },
+            'top-k-frequent-elements': { compareMode: 'unordered', source: `(nums, k) => { const count = new Map(); for (const x of nums) count.set(x, (count.get(x) || 0) + 1); return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => x); }` },
+            'decode-string': { source: `(s) => { const stack = []; let cur = '', num = 0; for (const c of s) { if (c >= '0' && c <= '9') num = num * 10 + Number(c); else if (c === '[') { stack.push([cur, num]); cur = ''; num = 0; } else if (c === ']') { const [prev, k] = stack.pop(); cur = prev + cur.repeat(k); } else cur += c; } return cur; }` },
+            'roman-to-integer': { source: `(s) => { const v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; let total = 0; for (let i = 0; i < s.length; i++) total += v[s[i]] < (v[s[i + 1]] ?? 0) ? -v[s[i]] : v[s[i]]; return total; }` },
+            'evaluate-reverse-polish-notation': { source: `(tokens) => { const st = []; for (const t of tokens) { if ('+-*/'.includes(t)) { const b = st.pop(), a = st.pop(); st.push(t === '+' ? a + b : t === '-' ? a - b : t === '*' ? a * b : Math.trunc(a / b)); } else st.push(Number(t)); } return st[0]; }` },
+            'search-a-2d-matrix': { source: `(matrix, target) => { const n = matrix[0].length; let l = 0, r = matrix.length * n - 1; while (l <= r) { const m = (l + r) >> 1; const x = matrix[Math.floor(m / n)][m % n]; if (x === target) return true; if (x < target) l = m + 1; else r = m - 1; } return false; }` },
+            'median-of-two-sorted-arrays': { compareMode: 'float', source: `(a, b) => { if (a.length > b.length) [a, b] = [b, a]; const half = (a.length + b.length + 1) >> 1; let l = 0, r = a.length; while (l <= r) { const i = (l + r) >> 1, j = half - i; const aL = a[i - 1] ?? -Infinity, aR = a[i] ?? Infinity, bL = b[j - 1] ?? -Infinity, bR = b[j] ?? Infinity; if (aL <= bR && bL <= aR) return (a.length + b.length) % 2 ? Math.max(aL, bL) : (Math.max(aL, bL) + Math.min(aR, bR)) / 2; if (aL > bR) r = i - 1; else l = i + 1; } }` },
+            'peak-index-in-a-mountain-array': { source: `(arr) => { let l = 0, r = arr.length - 1; while (l < r) { const m = (l + r) >> 1; if (arr[m] < arr[m + 1]) l = m + 1; else r = m; } return l; }` },
+            'find-the-difference': { source: `(s, t) => { let x = 0; for (const c of s + t) x ^= c.charCodeAt(0); return String.fromCharCode(x); }` },
+            'destination-city': { source: `(paths) => { const from = new Set(paths.map(([a]) => a)); return paths.find(([, b]) => !from.has(b))[1]; }` },
+            'basic-calculator-ii': { source: `(s) => { const st = []; let num = 0, op = '+'; for (let i = 0; i <= s.length; i++) { const c = s[i]; if (c >= '0' && c <= '9') { num = num * 10 + Number(c); continue; } if (c === ' ') continue; if (op === '+') st.push(num); else if (op === '-') st.push(-num); else if (op === '*') st.push(st.pop() * num); else st.push(Math.trunc(st.pop() / num)); op = c; num = 0; } return st.reduce((a, b) => a + b, 0); }` },
+            'multiply-strings': { source: `(num1, num2) => { if (num1 === '0' || num2 === '0') return '0'; const out = Array(num1.length + num2.length).fill(0); for (let i = num1.length - 1; i >= 0; i--) for (let j = num2.length - 1; j >= 0; j--) { const x = Number(num1[i]) * Number(num2[j]) + out[i + j + 1]; out[i + j + 1] = x % 10; out[i + j] += Math.floor(x / 10); } if (out[0] === 0) out.shift(); return out.join(''); }` },
+            'compare-version-numbers': { source: `(version1, version2) => { const a = version1.split('.').map(Number), b = version2.split('.').map(Number); for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? 0, y = b[i] ?? 0; if (x !== y) return x < y ? -1 : 1; } return 0; }` },
+            'minimum-height-trees': { compareMode: 'unordered', source: `(n, edges) => { if (n === 1) return [0]; const next = Array.from({ length: n }, () => new Set()); for (const [a, b] of edges) { next[a].add(b); next[b].add(a); } let leaves = next.flatMap((s, i) => (s.size === 1 ? [i] : [])); let left = n; while (left > 2) { left -= leaves.length; const more = []; for (const x of leaves) for (const y of next[x]) { next[y].delete(x); if (next[y].size === 1) more.push(y); } leaves = more; } return leaves; }` },
+            'course-schedule-ii': { tests: [[2, [[1, 0]]], [1, []], [3, [[1, 0], [2, 1]]], [2, [[0, 1], [1, 0]]], [4, [[1, 0], [2, 1], [3, 2]]]], source: `(numCourses, prerequisites) => { const next = Array.from({ length: numCourses }, () => []), need = Array(numCourses).fill(0); for (const [a, b] of prerequisites) { next[b].push(a); need[a]++; } const order = need.flatMap((x, i) => (x === 0 ? [i] : [])); for (const x of order) for (const y of next[x]) if (--need[y] === 0) order.push(y); return order.length === numCourses ? order : []; }` },
+            'find-the-prefix-common-array-of-two-arrays': { source: `(A, B) => { const seen = new Set(); let common = 0; return A.map((a, i) => { for (const x of [a, B[i]]) { if (seen.has(x)) common++; else seen.add(x); } return common; }); }` },
+            'simplify-path': { source: `(path) => { const out = []; for (const part of path.split('/')) { if (part === '..') out.pop(); else if (part && part !== '.') out.push(part); } return '/' + out.join('/'); }` },
+          };
+          /** The same solution with one mistake that its tests miss. */
+          const slip = (slug, from, to) => {
+            if (right[slug].source.split(from).length !== 2) throw new Error(`Cannot plant the mistake in ${slug}`);
+            return { ...right[slug], slug, faulty: true, source: right[slug].source.replace(from, to) };
+          };
+          export const cases = [
+            ...Object.entries(right).map(([slug, solution]) => ({ slug, ...solution })),
+            { slug: 'find-all-groups-of-farmland', stored: [] },
+            // Rounds negative results down, although the statement says towards zero.
+            slip('basic-calculator-ii', 'Math.trunc', 'Math.floor'),
+            // Ignores the numbers that only the longer version has.
+            slip('compare-version-numbers', 'Math.max', 'Math.min'),
+            // The solutions that were really published on 16 December never replace the number before a run.
+            { slug: 'longest-non-decreasing-subarray-after-replacing-at-most-one-element', faulty: true, stored: ['    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n', ''] },
+            { slug: 'validate-ip-address', faulty: true, stored: ['num > 255', 'num > 999'] },
+            { slug: 'largest-rectangle-in-histogram', faulty: true, stored: ['h=[...heights,0]', 'h=[...heights,1]'] },
+            { slug: 'number-of-islands', faulty: true, stored: ['dfs(r, c - 1)', 'dfs(r, c - 2)'] },
+          ];
+          EOF
           cat > scripts/trial.mjs <<'EOF'
           import './trial-record.mjs';
-          import { readFileSync, readdirSync } from 'node:fs';
-          import { checkCompatibility, crossCheckWithIndependentSolver, fetchQuestionBySlug, generateWithGemini, toSnakeCase } from './trial-pipeline.mjs';
+          import { readFileSync } from 'node:fs';
+          import { cases } from './trial-cases.mjs';
+          import { checkCompatibility, crossCheckWithIndependentSolver, fetchQuestionBySlug, generateWithGemini, runJsInVm, toSnakeCase, validateAndVerifyPuzzle } from './trial-pipeline.mjs';
 
-          const stored = process.argv[2] === 'stored';
-          const slugs = stored
-            ? readdirSync('data/puzzles').map((file) => file.replace('.json', ''))
-            : [
-                'search-in-rotated-sorted-array', 'find-minimum-in-rotated-sorted-array', 'majority-element', 'gas-station',
-                'evaluate-reverse-polish-notation', 'find-the-town-judge', 'find-center-of-star-graph', 'redundant-connection',
-                'number-of-provinces', 'single-element-in-a-sorted-array', 'find-peak-element', 'set-mismatch', 'roman-to-integer',
-                'two-sum', 'top-k-frequent-elements', 'decode-string', 'longest-palindromic-substring', 'network-delay-time',
-              ];
-
-          // These puzzles have no solutions here, so every one of them ends in a disagreement. Only the replies matter.
-          function emptyPuzzle(question, meta) {
-            const python = toSnakeCase(meta.name);
+          /** A stored puzzle, or one made of the statement's own examples and the solution given here. */
+          function buildPuzzle({ source, stored, compareMode = 'exact', tests }, question, meta) {
+            if (stored) {
+              const puzzle = JSON.parse(readFileSync(`data/puzzles/${question.titleSlug}.json`, 'utf8'));
+              for (const lang of ['javascript', 'typescript']) puzzle.referenceSolution[lang] = puzzle.referenceSolution[lang].replace(...(stored.length ? stored : ['', '']));
+              return puzzle;
+            }
+            const javascript = `const solve = ${source};\nfunction ${meta.name}(...args) { return solve(...args); }`;
+            const inputs = tests ?? question.exampleTestcaseList.slice(0, 5).map((text) => text.split('\n').map((line) => JSON.parse(line)));
+            const outputs = runJsInVm(javascript, meta.name, inputs.map((input) => ({ input })));
             return {
               functionName: meta.name,
-              pythonFunctionName: python,
-              compareMode: 'exact',
-              referenceSolution: {
-                javascript: `function ${meta.name}() { return null; }`,
-                typescript: `function ${meta.name}(): any { return null; }`,
-                python: `def ${python}(*args): return None`,
-              },
-              tests: question.exampleTestcaseList.slice(0, 5).map((text, i) => ({
-                id: `t${i + 1}`, label: 'Example', input: text.split('\n').map((line) => JSON.parse(line)), expected: null,
-              })),
+              pythonFunctionName: toSnakeCase(meta.name),
+              compareMode,
+              referenceSolution: { javascript, typescript: javascript },
+              tests: inputs.map((input, i) => ({ id: `t${i + 1}`, label: 'Example', input, expected: outputs[i].output })),
             };
           }
 
-          const results = {};
-          for (const slug of slugs) {
-            globalThis.trialSlug = slug;
+          const results = [];
+          for (const example of cases) {
+            const { slug, faulty = false } = example;
+            globalThis.trialSlug = faulty ? `${slug} (faulty)` : slug;
             const start = Date.now();
             let result;
             let meta;
-            let tests;
             try {
               const question = await fetchQuestionBySlug(slug);
               const compat = checkCompatibility(question);
@@ -113,17 +145,18 @@ jobs:
                 continue;
               }
               meta = compat.meta;
-              const puzzle = stored ? JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8')) : emptyPuzzle(question, meta);
-              tests = puzzle.tests.map(({ input }) => input);
+              const puzzle = buildPuzzle(example, question, meta);
+              if (example.stored) console.log(`Its own five tests: ${validateAndVerifyPuzzle(puzzle).join(' ') || 'pass'}`);
               result = await crossCheckWithIndependentSolver(puzzle, question, meta, (prompt) => generateWithGemini(prompt, { temperature: 0 }));
             } catch (error) {
               result = { ok: false, errors: [`${error.name}: ${error.message}`] };
             }
-            results[slug] = result.ok ? 'PASS' : 'FAIL';
-            console.log(`TRIAL ${slug}: ${results[slug]} (${Math.round((Date.now() - start) / 1000)}s)`);
-            console.log(`TRIAL_RESULT ${JSON.stringify({ slug, meta, tests, ok: result.ok, error: result.errors.join('\n') })}`);
+            const verdict = `${result.ok ? 'accepted' : 'rejected'}, ${result.ok === !faulty ? 'as it should be' : 'WRONGLY'}`;
+            results.push([globalThis.trialSlug, verdict]);
+            console.log(`TRIAL ${globalThis.trialSlug}: ${verdict} (${Math.round((Date.now() - start) / 1000)}s)`);
+            console.log(`TRIAL_RESULT ${JSON.stringify({ slug: globalThis.trialSlug, meta, faulty, ok: result.ok, error: result.errors.join('\n') })}`);
           }
           console.log(`TRIAL SUMMARY ${JSON.stringify(results)}`);
           EOF
       - name: Try the checks
-        run: node --no-warnings scripts/trial.mjs ${{ matrix.puzzles }}
+        run: node --no-warnings scripts/trial.mjs
