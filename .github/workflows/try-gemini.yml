@@ -19,9 +19,9 @@ jobs:
       matrix:
         include:
           - part: 1
-            puzzles: find-all-groups-of-farmland validate-ip-address kth-smallest-element-in-a-sorted-matrix unique-morse-code-words
+            puzzles: unique-morse-code-words validate-ip-address coin-change median-two-sorted top-k-frequent longest-substring palindromic-substrings bulb-switcher
           - part: 2
-            puzzles: number-of-islands largest-rectangle-in-histogram longest-arithmetic-sequence-after-changing-at-most-one-element minimum-deletions-for-at-most-k-distinct-characters
+            puzzles: number-of-islands minimum-deletions-for-at-most-k-distinct-characters valid-anagram merge-intervals longest-consecutive trapping-rain-water climbing-stairs longest-increasing-subsequence
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,9 +40,21 @@ jobs:
           import { readFileSync } from 'node:fs';
           const { finishPuzzle } = await import(`${process.cwd()}/scripts/fetch-daily-leetcode.mjs`);
           const { openGame } = await import(`${process.cwd()}/scripts/play-puzzle.mjs`);
+          const { PUZZLES_PART_1 } = await import(`${process.cwd()}/src/data/puzzlesPart1.ts`);
+          const { PUZZLES_PART_2 } = await import(`${process.cwd()}/src/data/puzzlesPart2.ts`);
+          const builtIn = [...PUZZLES_PART_1, ...PUZZLES_PART_2];
+          const send = fetch;
+          let replies = [];
+          globalThis.fetch = async (url, options) => {
+            const response = await send(url, options);
+            if (String(url).includes('generativelanguage') && !response.ok) console.log(`TRIAL_LIMIT ${JSON.stringify(await response.clone().text())}`);
+            if (String(url).includes('generativelanguage') && response.ok) replies.push((await response.clone().json()).candidates?.[0]?.content?.parts?.map((part) => part.text).join(''));
+            return response;
+          };
           const game = openGame();
           for (const slug of process.env.PUZZLES.split(' ')) {
-            const puzzle = JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
+            const puzzle = builtIn.find((p) => p.slug === slug) ?? JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
+            replies = [];
             const { javascript, typescript, python } = puzzle.referenceSolution;
             const unfinished = { ...puzzle, referenceSolution: { javascript, typescript, python } };
             delete unfinished.explanation;
@@ -61,7 +73,7 @@ jobs:
             }
             const seconds = Math.round((Date.now() - start) / 1000);
             console.log(`TRIAL ${slug}: ${result} (${answers.length} answers, ${seconds}s)`);
-            console.log(`TRIAL_JSON ${JSON.stringify({ slug, result, seconds, answers })}`);
+            console.log(`TRIAL_JSON ${JSON.stringify({ slug, result, seconds, answers, replies })}`);
           }
           await game.close();
           EOF
@@ -86,7 +98,7 @@ jobs:
       - name: Make each puzzle from scratch without publishing it
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PUZZLES: daily-temperatures decode-string summary-ranges
+          PUZZLES: decode-string summary-ranges generate-parentheses
         run: |
           for slug in $PUZZLES; do
             if node --no-warnings scripts/fetch-daily-leetcode.mjs --slug "$slug" --date 2031-01-01 --force; then
