@@ -176,11 +176,10 @@ class CodeRunner {
   ): Promise<RunnerResponse> {
     const worker = this.getPyWorker();
     const runId = this.nextRunId++;
-    // Allow extra time on first boot while Pyodide WASM downloads (~25s ceiling), 4.5s once warm
-    const timeoutMs = this.pyStatus === 'ready' ? 4500 : 28000;
     const { promise, resolve } = Promise.withResolvers<RunnerResponse>();
 
     let settled = false;
+    let timer: number | undefined;
 
     const cleanup = () => {
       worker.removeEventListener('message', onMessage);
@@ -189,9 +188,14 @@ class CodeRunner {
     };
 
     const onMessage = (
-      event: MessageEvent<RunnerResponse & { type?: string; runId?: number }>,
+      event: MessageEvent<
+        RunnerResponse & { type?: string; runId?: number; status?: PythonRuntimeStatus }
+      >,
     ) => {
-      if (event.data?.type !== 'result' || event.data.runId !== runId || settled) return;
+      if (settled) return;
+      // Python finished loading while this submission waited, so the player's code starts now
+      if (event.data?.type === 'status' && event.data.status === 'ready') startTimer(true);
+      if (event.data?.type !== 'result' || event.data.runId !== runId) return;
       settled = true;
       cleanup();
       resolve({
@@ -213,23 +217,29 @@ class CodeRunner {
       });
     };
 
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      this.resetPyWorker();
-      resolve({
-        compileError:
-          this.pyStatus === 'ready'
+    // Allow 28s for Pyodide WASM to download, then 4.5s for the player's code.
+    // The message is picked before resetPyWorker() clears the status it depends on.
+    const startTimer = (loaded: boolean) => {
+      const timeoutMs = loaded ? 4500 : 28000;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.resetPyWorker();
+        resolve({
+          compileError: loaded
             ? 'Time Limit Exceeded (>4.5s) — check for infinite loops.'
             : 'Python WebAssembly timed out while loading. Check your internet connection and retry.',
-        executions: [],
-        totalMs: timeoutMs,
-      });
-    }, timeoutMs);
+          executions: [],
+          totalMs: timeoutMs,
+        });
+      }, timeoutMs);
+    };
 
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', onError);
+    startTimer(this.pyStatus === 'ready');
     worker.postMessage({ type: 'run', runId, code, functionName, tests });
 
     return promise;
