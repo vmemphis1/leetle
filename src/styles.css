@@ -1383,16 +1383,24 @@
     background-color: var(--tile-fail-bg);
   }
 
-  .results-kpi-row,
-  .stats-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Equal boxes, unless a long language name needs more room than the others */
+  .results-kpi-row {
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     inline-size: 100%;
+
+    & .kpi-box {
+      flex: 1;
+      padding-inline: 4px;
+    }
   }
 
   .stats-kpi-grid {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    inline-size: 100%;
   }
 
   .kpi-box {
