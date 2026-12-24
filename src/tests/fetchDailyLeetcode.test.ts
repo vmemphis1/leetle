@@ -153,7 +153,16 @@ function makePuzzle(expected: number[], js: string, py: string) {
 const buggyPuzzle = makePuzzle([4, 3, 5, 4, 9], buggyJs, buggyPy);
 const correctPuzzle = makePuzzle([4, 3, 5, 5, 10], correctJs, correctPy);
 
-function fakeSolver(...responses: Array<{ python?: string }>) {
+// Even the buggy solutions get these right, so tests that use them are about the five stored tests.
+const easyInputs = [
+  [1, 2, 3, 4], [4, 3, 2, 1], [7, 7, 7, 7], [0, 5, 1, 7], [9, 2, 4, 6], [1, 1, 2, 2], [-3, -1, 1, 3], [3, 1, 4, 1, 5],
+].map((nums) => [nums]);
+const solverResponse = (python: string) => ({
+  python: `${python}\n\ndef meets_constraints(nums):\n    return len(nums) >= 4`,
+  inputs: easyInputs,
+});
+
+function fakeSolver(...responses: Array<{ python?: string; inputs?: unknown[] }>) {
   const prompts: string[] = [];
   const generate = async (prompt: string) => {
     prompts.push(prompt);
@@ -169,7 +178,7 @@ describe('Daily sync: independent brute-force cross-check', () => {
   });
 
   it('rejects a puzzle whose tests only agree with its own reference solutions', async () => {
-    const solver = fakeSolver({ python: bruteForcePy });
+    const solver = fakeSolver(solverResponse(bruteForcePy));
     const result = await crossCheckWithIndependentSolver(buggyPuzzle, question, meta, solver.generate);
     expect(result.ok).toBe(false);
     expect(result.errors).toHaveLength(2);
@@ -182,7 +191,7 @@ describe('Daily sync: independent brute-force cross-check', () => {
   });
 
   it('accepts a puzzle whose expected values match the independent solver', async () => {
-    const solver = fakeSolver({ python: bruteForcePy });
+    const solver = fakeSolver(solverResponse(bruteForcePy));
     const result = await crossCheckWithIndependentSolver(correctPuzzle, question, meta, solver.generate);
     expect(result).toEqual({ ok: true, errors: [] });
   });
@@ -200,13 +209,16 @@ describe('Daily sync: independent brute-force cross-check', () => {
   });
 
   it('regenerates a solver that crashes, and rejects the puzzle if no solver ever runs', async () => {
-    const recovers = fakeSolver({ python: 'def longest_arithmetic(nums):\n    return nums[99]' }, { python: bruteForcePy });
+    const recovers = fakeSolver(
+      solverResponse('def longest_arithmetic(nums):\n    return nums[99]'),
+      solverResponse(bruteForcePy),
+    );
     const recovered = await crossCheckWithIndependentSolver(correctPuzzle, question, meta, recovers.generate);
     expect(recovered.ok).toBe(true);
     expect(recovers.prompts).toHaveLength(2);
     expect(recovers.prompts[1]).toContain('IndexError');
 
-    const neverRuns = fakeSolver({ python: 'def longest_arithmetic(nums):\n    pass' });
+    const neverRuns = fakeSolver(solverResponse('def longest_arithmetic(nums):\n    pass'));
     const unverified = await crossCheckWithIndependentSolver(correctPuzzle, question, meta, neverRuns.generate);
     expect(unverified.ok).toBe(false);
     expect(unverified.errors[0]).toContain('could not run');
@@ -218,7 +230,7 @@ describe('Daily sync: independent brute-force cross-check', () => {
       puzzlePrompts.push(prompt);
       return structuredClone(puzzlePrompts.length === 1 ? buggyPuzzle : correctPuzzle);
     };
-    const solver = fakeSolver({ python: bruteForcePy });
+    const solver = fakeSolver(solverResponse(bruteForcePy));
 
     const result = await synthesizeAndVerify(question, meta, 2, {
       generatePuzzle,
@@ -233,7 +245,7 @@ describe('Daily sync: independent brute-force cross-check', () => {
   });
 
   it('fails the problem after the last retry so the caller moves on to a fallback', async () => {
-    const solver = fakeSolver({ python: bruteForcePy });
+    const solver = fakeSolver(solverResponse(bruteForcePy));
     const result = await synthesizeAndVerify(question, meta, 2, {
       generatePuzzle: async () => structuredClone(buggyPuzzle),
       generateSolver: solver.generate,
@@ -241,6 +253,185 @@ describe('Daily sync: independent brute-force cross-check', () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Independent check failed t4');
     expect(result.error).toContain('Independent check failed t5');
+  });
+});
+
+const stored = (slug: string) => JSON.parse(readFileSync(`data/puzzles/${slug}.json`, 'utf8'));
+
+/** A puzzle whose solutions return their input, for rules about how answers are compared. */
+function echoPuzzle(values: unknown[], compareMode: string) {
+  const javascript = 'function echo(value) { return value; }';
+  return {
+    ...correctPuzzle,
+    functionName: 'echo',
+    pythonFunctionName: 'echo',
+    compareMode,
+    referenceSolution: { javascript, typescript: javascript, python: 'def echo(value):\n    return value' },
+    tests: correctPuzzle.tests.map((tc, i) => ({ ...tc, input: [values[i]], expected: values[i] })),
+  };
+}
+
+it('reports a solution that does not even load', () => {
+  const referenceSolution = { ...correctPuzzle.referenceSolution, javascript: 'throw "boom";' };
+  expect(validateAndVerifyPuzzle({ ...correctPuzzle, referenceSolution })).toEqual(['JavaScript execution failed: boom']);
+});
+
+describe('Daily sync: tests that all expect the same value', () => {
+  it('rejects them even though every solution passes', () => {
+    // The first tests of this puzzle. All five addresses are invalid, so always returning "Neither" won.
+    const invalid = ['256.256.256.256', '192.168.01.1', '2001:0db8:85a3:0:0:8A2E:0370:7334:extra', '1e1.4.5.5', '2001:0db8:85a3::8A2E:037j:7334'];
+    const puzzle = stored('validate-ip-address');
+    const tests = puzzle.tests.map((tc: object, i: number) => ({ ...tc, input: [invalid[i]], expected: 'Neither' }));
+    expect(validateAndVerifyPuzzle({ ...puzzle, tests })).toEqual([
+      expect.stringContaining('Every test expects "Neither"'),
+    ]);
+    expect(validateAndVerifyPuzzle(puzzle)).toEqual([]);
+  });
+
+  it.each([
+    ['unordered', [1, 2], [2, 1]],
+    ['unordered2d', [[1, 2], [3]], [[3], [2, 1]]],
+    ['float', 0.3, 0.1 + 0.2],
+  ])('in %s mode, rejects answers that only look different', (compareMode, a, b) => {
+    const values = [a, b, a, b, a];
+    expect(validateAndVerifyPuzzle(echoPuzzle(values, 'exact'))).toEqual([]);
+    expect(validateAndVerifyPuzzle(echoPuzzle(values, compareMode))).toEqual([
+      expect.stringContaining('Every test expects'),
+    ]);
+  });
+
+  it('states the rule in the prompt, and what was wrong in the next one', async () => {
+    const tests = correctPuzzle.tests.map((tc) => ({ ...tc, input: [[1, 2, 3, 4]], expected: 4 }));
+    const generatePuzzle = vi.fn()
+      .mockResolvedValueOnce({ ...correctPuzzle, tests })
+      .mockResolvedValueOnce(structuredClone(correctPuzzle));
+    const result = await synthesizeAndVerify(question, meta, 2, {
+      generatePuzzle,
+      generateSolver: async () => solverResponse(bruteForcePy),
+    });
+    expect(result.ok).toBe(true);
+    const [[first], [second]] = generatePuzzle.mock.calls;
+    expect(first).toContain('The 5 `expected` values MUST NOT all be the same');
+    expect(first).not.toContain('Every test expects');
+    expect(second).toContain('Every test expects 4');
+  });
+});
+
+describe('Daily sync: extra inputs', () => {
+  // The 16 December puzzle. As first published, its solutions never tried replacing the number
+  // just before a run, so they returned 3 instead of 4 for [5, 1, 2, 3].
+  const puzzle = stored('longest-non-decreasing-subarray-after-replacing-at-most-one-element');
+  const { referenceSolution: correct } = puzzle;
+  const jsStep = '    if (i < n - 1) best = Math.max(best, right[i + 1] + 1);\n';
+  const pyStep = '        if i < n - 1:\n            best = max(best, right[i + 1] + 1)\n';
+  const faulty = {
+    javascript: correct.javascript.replace(jsStep, ''),
+    typescript: correct.typescript.replace(jsStep, ''),
+    python: correct.python.replace(pyStep, ''),
+  };
+  const puzzleMeta = { ...meta, name: puzzle.functionName };
+  const solver = {
+    python: `def longest_subarray(nums):
+    best = 0
+    for start in range(len(nums)):
+        for end in range(start, len(nums)):
+            for replaced in range(start, end + 1):
+                rest = nums[start:replaced] + nums[replaced + 1:end + 1]
+                if rest == sorted(rest):
+                    best = max(best, end - start + 1)
+    return best
+
+def meets_constraints(nums):
+    return len(nums) >= 1`,
+    inputs: [[5, 1, 2, 3], [1], [2, 1], [1, 1], [3, 2, 1], [1, 2, 3], [1, 3, 2], [2, 9, 3, 4], [0, -1, 0]].map((nums) => [nums]),
+  };
+  const check = (referenceSolution: object, response: object = solver) =>
+    crossCheckWithIndependentSolver({ ...puzzle, referenceSolution }, question, puzzleMeta, async () => response);
+
+  it('catches the faulty 16 December solutions, which pass all five tests', async () => {
+    expect(validateAndVerifyPuzzle({ ...puzzle, referenceSolution: faulty })).toEqual([]);
+    const result = await check(faulty);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([expect.stringContaining('on 1 of 9 extra inputs')]);
+    expect(result.errors[0]).toContain(
+      'nums = [5,1,2,3]: the solver gave 4, JavaScript gave 3, TypeScript gave 3, Python gave 3',
+    );
+    expect(await check(correct)).toEqual({ ok: true, errors: [] });
+  });
+
+  it.each([
+    ['javascript', 'JavaScript gave 3, TypeScript gave 4, Python gave 4'],
+    ['typescript', 'JavaScript gave 4, TypeScript gave 3, Python gave 4'],
+    ['python', 'JavaScript gave 4, TypeScript gave 4, Python gave 3'],
+  ] as const)('rejects the puzzle when only the %s solution is wrong', async (lang, answers) => {
+    const { ok, errors } = await check({ ...correct, [lang]: faulty[lang] });
+    expect(ok).toBe(false);
+    expect(errors[0]).toContain(answers);
+  });
+
+  it('rejects a solution that crashes on an extra input', async () => {
+    const python = correct.python.replace('    n = len(nums)\n', '    n = len(nums)\n    second = nums[1]\n');
+    const { ok, errors } = await check({ ...correct, python });
+    expect(ok).toBe(false);
+    expect(errors[0]).toContain('nums = [1]: the solver gave 1, JavaScript gave 1, TypeScript gave 1, Python gave IndexError');
+  });
+
+  it.each([
+    ['unordered', 'value[::-1]', (n: number) => [n, n + 1]],
+    ['unordered2d', '[row[::-1] for row in value[::-1]]', (n: number) => [[n, n + 1], [n + 2]]],
+    ['float', 'value + 1e-9', (n: number) => n / 10],
+  ])('compares answers the way the game does in %s mode', async (compareMode, answer, value) => {
+    const response = {
+      python: `def echo(value):\n    return ${answer}\n\ndef meets_constraints(value):\n    return True`,
+      inputs: Array.from({ length: 8 }, (_, n) => [value(n + 5)]),
+    };
+    const compare = (mode: string) =>
+      crossCheckWithIndependentSolver(echoPuzzle([0, 1, 2, 3, 4].map(value), mode), question, meta, async () => response);
+    expect(await compare(compareMode)).toEqual({ ok: true, errors: [] });
+    expect((await compare('exact')).errors.at(-1)).toContain('on 8 of 8 extra inputs');
+  });
+
+  it('leaves out inputs that break the constraints', async () => {
+    const python = solver.python.replace('len(nums) >= 1', 'nums != [5, 1, 2, 3]');
+    expect(await check(faulty, { ...solver, python })).toEqual({ ok: true, errors: [] });
+  });
+
+  it('asks again when inputs are missing or repeated, and never skips the check', async () => {
+    const recovers = fakeSolver(
+      { python: solver.python },
+      { ...solver, inputs: Array(20).fill([[1, 2]]) },
+      solver,
+    );
+    const options = { maxSolverAttempts: 3 };
+    const recovered = await crossCheckWithIndependentSolver(puzzle, question, puzzleMeta, recovers.generate, options);
+    expect(recovered.ok).toBe(true);
+    expect(recovers.prompts[1]).toContain('did not contain an "inputs" array');
+    expect(recovers.prompts[2]).toContain('Only 1 of the 20 "inputs"');
+
+    // Each list of numbers has to sit inside a list of arguments.
+    const unverified = await check(correct, { ...solver, inputs: solver.inputs.map(([nums]) => nums) });
+    expect(unverified.ok).toBe(false);
+    expect(unverified.errors[0]).toContain('could not run');
+    expect(unverified.errors[0]).toContain('4 were given for [5,1,2,3]');
+  });
+
+  it('asks for them in the right shape, with the constraints that end a long statement', () => {
+    const content = `<p>${'An example. '.repeat(500)}</p><p>Constraints:</p><li>1 &lt;= k &lt;= nums.length</li>`;
+    const params = [...meta.params, { name: 'k', type: 'integer' }];
+    const prompt = buildIndependentSolverPrompt({ ...question, content }, { ...meta, params }, correctPuzzle.tests);
+    expect(prompt).toContain('"inputs": [[<nums>, <k>], [<nums>, <k>], ...]');
+    expect(prompt).toContain('"inputs" holds 20 more');
+    expect(prompt).toContain('def meets_constraints(...)');
+    expect(prompt).toContain('1 <= k <= nums.length');
+  });
+
+  it('sends the input that failed back with the next attempt', async () => {
+    const generatePuzzle = vi.fn()
+      .mockResolvedValueOnce({ ...puzzle, referenceSolution: faulty })
+      .mockResolvedValueOnce(structuredClone(puzzle));
+    const result = await synthesizeAndVerify(question, puzzleMeta, 2, { generatePuzzle, generateSolver: async () => solver });
+    expect(result.ok).toBe(true);
+    expect(generatePuzzle.mock.calls[1][0]).toContain('nums = [5,1,2,3]: the solver gave 4, JavaScript gave 3');
   });
 });
 
@@ -266,7 +457,7 @@ describe('Daily sync Gemini requests', () => {
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
       .mockResolvedValueOnce(success(correctPuzzle))
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
-      .mockResolvedValueOnce(success({ python: bruteForcePy }));
+      .mockResolvedValueOnce(success(solverResponse(bruteForcePy)));
     const result = synthesizeAndVerify(question, meta, 1);
     await vi.advanceTimersByTimeAsync(4999);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -290,7 +481,7 @@ describe('Daily sync Gemini requests', () => {
     const start = Date.now();
     fetchMock.mockImplementation(async () =>
       Date.now() - start < 60_000 ? new Response('quota', { status: 429 }) : success(correctPuzzle));
-    const result = synthesizeAndVerify(question, meta, 1, { generateSolver: async () => ({ python: bruteForcePy }) });
+    const result = synthesizeAndVerify(question, meta, 1, { generateSolver: async () => solverResponse(bruteForcePy) });
     await vi.runAllTimersAsync();
     await expect(result).resolves.toMatchObject({ ok: true });
   });
@@ -306,7 +497,7 @@ it('regenerates malformed JSON before verifying the puzzle', async () => {
   const generatePuzzle = vi.fn().mockRejectedValueOnce(new SyntaxError('bad JSON')).mockResolvedValue(correctPuzzle);
   const result = await synthesizeAndVerify(question, meta, 2, {
     generatePuzzle,
-    generateSolver: async () => ({ python: bruteForcePy }),
+    generateSolver: async () => solverResponse(bruteForcePy),
   });
   expect(result.ok).toBe(true);
   expect(generatePuzzle).toHaveBeenCalledTimes(2);
