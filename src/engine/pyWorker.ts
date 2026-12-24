@@ -39,6 +39,8 @@ async function ensurePyodide(): Promise<PyodideInstance> {
         return instance;
       } catch (err) {
         pyodidePromise = null;
+        // Players only see that Python did not load, so keep the reason in the console
+        console.error('Python failed to load:', err);
         self.postMessage({ type: 'status', status: 'error' });
         throw err;
       }
