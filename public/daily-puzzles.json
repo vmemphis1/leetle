@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T00:06:28.619Z",
+  "updatedAt": "2026-12-24T00:06:32.324Z",
   "byDate": {
     "2026-12-15": {
       "id": "find-all-groups-of-farmland",
@@ -1301,6 +1301,111 @@
           "expectedDisplay": "true",
           "hidden": true,
           "clue": "A shorter jump can be better."
+        }
+      ]
+    },
+    "2026-12-24": {
+      "id": "bulb-switcher",
+      "slug": "bulb-switcher",
+      "number": 319,
+      "title": "Bulb Switcher",
+      "difficulty": "Medium",
+      "topic": "Math",
+      "parAttempts": 2,
+      "parSeconds": 180,
+      "functionName": "bulbSwitch",
+      "pythonFunctionName": "bulb_switch",
+      "description": "There are `n` bulbs initially off. You toggle every `i` bulb in the `i^th` round up to `n` rounds. Return the number of bulbs that remain on after `n` rounds.",
+      "examples": [
+        {
+          "input": "n = 3",
+          "output": "1",
+          "explanation": "After round 3, only bulb 1 remains on."
+        },
+        {
+          "input": "n = 0",
+          "output": "0",
+          "explanation": "No bulbs are present."
+        }
+      ],
+      "constraints": [
+        "0 <= n <= 10^9"
+      ],
+      "hints": [
+        "A bulb ends up on if and only if it is toggled an odd number of times.",
+        "Which numbers have an odd number of divisors?"
+      ],
+      "compareMode": "exact",
+      "starterCode": {
+        "javascript": "function bulbSwitch(n) {\n  // ...\n  \n}",
+        "typescript": "function bulbSwitch(n: number): number {\n  // ...\n  return 0;\n}",
+        "python": "def bulb_switch(n: int) -> int:\n    # ...\n    pass\n"
+      },
+      "referenceSolution": {
+        "javascript": "function bulbSwitch(n) {\n  return Math.floor(Math.sqrt(n));\n}",
+        "typescript": "function bulbSwitch(n: number): number {\n  return Math.floor(Math.sqrt(n));\n}",
+        "python": "import math\ndef bulb_switch(n: int) -> int:\n    return int(math.isqrt(n))\n"
+      },
+      "tests": [
+        {
+          "id": "t1",
+          "label": "Case 1",
+          "input": [
+            4
+          ],
+          "inputDisplay": "n = 4",
+          "expected": 2,
+          "expectedDisplay": "2",
+          "hidden": false,
+          "clue": "Perfect squares are key."
+        },
+        {
+          "id": "t2",
+          "label": "Case 2",
+          "input": [
+            5
+          ],
+          "inputDisplay": "n = 5",
+          "expected": 2,
+          "expectedDisplay": "2",
+          "hidden": false,
+          "clue": "Adding more bulbs past a square doesn't immediately turn another on."
+        },
+        {
+          "id": "t3",
+          "label": "Edge Case",
+          "input": [
+            1
+          ],
+          "inputDisplay": "n = 1",
+          "expected": 1,
+          "expectedDisplay": "1",
+          "hidden": true,
+          "clue": "The smallest positive integer case."
+        },
+        {
+          "id": "t4",
+          "label": "Tricky Case",
+          "input": [
+            99
+          ],
+          "inputDisplay": "n = 99",
+          "expected": 9,
+          "expectedDisplay": "9",
+          "hidden": true,
+          "clue": "Just below 100."
+        },
+        {
+          "id": "t5",
+          "label": "Stress Test",
+          "input": [
+            1000000000
+          ],
+          "inputDisplay": "n = 1000000000",
+          "expected": 31622,
+          "expectedDisplay": "31622",
+          "hidden": true,
+          "clue": "Large constraints require an O(1) mathematical approach."
         }
       ]
     }
