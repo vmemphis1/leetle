@@ -1,0 +1,131 @@
+{
+  "id": "bulb-switcher-ii",
+  "slug": "bulb-switcher-ii",
+  "number": 672,
+  "title": "Bulb Switcher II",
+  "difficulty": "Medium",
+  "topic": "Math",
+  "parAttempts": 2,
+  "parSeconds": 240,
+  "functionName": "flipLights",
+  "pythonFunctionName": "flip_lights",
+  "description": "There are `n` bulbs initially all on and 4 buttons that apply different toggle patterns (all, even, odd, and `3k+1` indices). Given `n` bulbs and exact `presses` button presses, return the number of different possible bulb statuses.",
+  "examples": [
+    {
+      "input": "n = 1, presses = 1",
+      "output": "2",
+      "explanation": "Status can be [off] or [on]."
+    },
+    {
+      "input": "n = 2, presses = 1",
+      "output": "3",
+      "explanation": "Status can be [off, off], [on, off], or [off, on]."
+    }
+  ],
+  "constraints": [
+    "1 <= n <= 1000",
+    "0 <= presses <= 1000"
+  ],
+  "hints": [
+    "Notice that the pattern of states repeats every 6 bulbs.",
+    "The number of states is very limited for large presses and n."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function flipLights(n, presses) {\n  // ...\n  \n}",
+    "typescript": "function flipLights(n: number, presses: number): number {\n  // ...\n  return 0;\n}",
+    "python": "def flip_lights(n: int, presses: int) -> int:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function flipLights(n, presses) {\n  if (presses === 0) return 1;\n  if (n === 1) return 2;\n  if (n === 2) return presses === 1 ? 3 : 4;\n  if (presses === 1) return 4;\n  if (presses === 2) return 7;\n  return 8;\n}",
+    "typescript": "function flipLights(n: number, presses: number): number {\n  if (presses === 0) return 1;\n  if (n === 1) return 2;\n  if (n === 2) return presses === 1 ? 3 : 4;\n  if (presses === 1) return 4;\n  if (presses === 2) return 7;\n  return 8;\n}",
+    "python": "def flip_lights(n: int, presses: int) -> int:\n    if presses == 0:\n        return 1\n    if n == 1:\n        return 2\n    if n == 2:\n        return 3 if presses == 1 else 4\n    if presses == 1:\n        return 4\n    if presses == 2:\n        return 7\n    return 8",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nint flipLights(int n, int presses) {\n    if (presses == 0) {\n        return 1;\n    }\n    if (n == 1) {\n        return 2;\n    }\n    if (n == 2) {\n        return presses == 1 ? 3 : 4;\n    }\n    if (presses == 1) {\n        return 4;\n    }\n    if (presses == 2) {\n        return 7;\n    }\n    return 8;\n}",
+    "cpp": "// Common STL headers are included.\nusing namespace std;\n\nclass Solution {\npublic:\n    int flipLights(int n, int presses) {\n        if (presses == 0) {\n            return 1;\n        }\n        if (n == 1) {\n            return 2;\n        }\n        if (n == 2) {\n            return presses == 1 ? 3 : 4;\n        }\n        if (presses == 1) {\n            return 4;\n        }\n        if (presses == 2) {\n            return 7;\n        }\n        return 8;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int flipLights(int n, int presses) {\n        if (presses == 0) {\n            return 1;\n        }\n        if (n == 1) {\n            return 2;\n        }\n        if (n == 2) {\n            return presses == 1 ? 3 : 4;\n        }\n        if (presses == 1) {\n            return 4;\n        }\n        if (presses == 2) {\n            return 7;\n        }\n        return 8;\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        3,
+        1
+      ],
+      "inputDisplay": "n = 3, presses = 1",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": false,
+      "clue": "With 3 bulbs and 1 press, 4 different configurations are possible."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        1,
+        0
+      ],
+      "inputDisplay": "n = 1, presses = 0",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "Zero presses means only the initial state is possible."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        2,
+        2
+      ],
+      "inputDisplay": "n = 2, presses = 2",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": true,
+      "clue": "Small grid size limits the maximum distinct patterns achievable."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        3,
+        2
+      ],
+      "inputDisplay": "n = 3, presses = 2",
+      "expected": 7,
+      "expectedDisplay": "7",
+      "hidden": true,
+      "clue": "More presses open up more combinations up to a strict limit."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        100,
+        3
+      ],
+      "inputDisplay": "n = 100, presses = 3",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": true,
+      "clue": "For large n, the state space stabilizes at 8 possible configurations after 3 presses."
+    }
+  ],
+  "explanation": {
+    "approach": "Direct state count formula",
+    "steps": [
+      "Check if zero button presses happen. Only one initial state exists then.",
+      "Check if only one bulb exists. The bulb can either be on or off.",
+      "Check if two bulbs exist and handle the specific press counts. Different combinations yield three or four states.",
+      "Check higher bulb counts and press counts. The number of unique bulb patterns reaches a maximum limit of eight."
+    ],
+    "time": {
+      "order": "O(1)",
+      "reason": "The solution checks a few conditions using basic arithmetic and returns immediately."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "No extra memory is allocated to compute the result."
+    }
+  }
+}
