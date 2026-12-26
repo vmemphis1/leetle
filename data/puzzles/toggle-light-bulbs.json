@@ -1,0 +1,167 @@
+{
+  "id": "toggle-light-bulbs",
+  "slug": "toggle-light-bulbs",
+  "number": 3842,
+  "title": "Toggle Light Bulbs",
+  "difficulty": "Easy",
+  "topic": "Simulation",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "toggleLightBulbs",
+  "pythonFunctionName": "toggle_light_bulbs",
+  "description": "You are given an array `bulbs` of integers representing light bulb numbers from 1 to 100. All bulbs start switched off. Each time a bulb number appears in the array, toggle its state from off to on or on to off. Return the list of integers denoting the light bulbs that remain on in the end, sorted in ascending order.",
+  "examples": [
+    {
+      "input": "bulbs = [10,30,20,10]",
+      "output": "[20,30]",
+      "explanation": "Bulbs 10, 30, and 20 are switched on, then bulb 10 is switched off."
+    },
+    {
+      "input": "bulbs = [100,100]",
+      "output": "[]",
+      "explanation": "Bulb 100 is switched on and then immediately switched off."
+    }
+  ],
+  "constraints": [
+    "1 <= bulbs.length <= 100",
+    "1 <= bulbs[i] <= 100"
+  ],
+  "hints": [
+    "Keep track of the toggle count or state for each bulb number using a frequency map or boolean array.",
+    "Sort the final list of bulbs that end up with an odd number of toggles."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function toggleLightBulbs(bulbs) {\n  // ...\n  \n}",
+    "typescript": "function toggleLightBulbs(bulbs: number[]): number[] {\n  // ...\n  return [];\n}",
+    "python": "def toggle_light_bulbs(bulbs: list[int]) -> list[int]:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function toggleLightBulbs(bulbs) {\n  const count = {};\n  for (const b of bulbs) {\n    count[b] = (count[b] || 0) + 1;\n  }\n  const res = [];\n  for (const k in count) {\n    if (count[k] % 2 === 1) {\n      res.push(Number(k));\n    }\n  }\n  res.sort((a, b) => a - b);\n  return res;\n}",
+    "typescript": "function toggleLightBulbs(bulbs: number[]): number[] {\n  const count: Record<number, number> = {};\n  for (const b of bulbs) {\n    count[b] = (count[b] || 0) + 1;\n  }\n  const res: number[] = [];\n  for (const k in count) {\n    if (count[k] % 2 === 1) {\n      res.push(Number(k));\n    }\n  }\n  res.sort((a, b) => a - b);\n  return res;\n}",
+    "python": "def toggle_light_bulbs(bulbs: list[int]) -> list[int]:\n    from collections import Counter\n    c = Counter(bulbs)\n    return sorted([k for k, v in c.items() if v % 2 == 1])",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nint cmp(const void* a, const void* b) {\n    return (*(int*)a - *(int*)b);\n}\n\nint* toggleLightBulbs(int* bulbs, int bulbsSize, int* returnSize) {\n    int counts[101] = {0};\n    for (int i = 0; i < bulbsSize; i++) {\n        counts[bulbs[i]]++;\n    }\n    int count = 0;\n    for (int i = 1; i <= 100; i++) {\n        if (counts[i] % 2 == 1) {\n            count++;\n        }\n    }\n    int* result = malloc(count * sizeof(int));\n    int idx = 0;\n    for (int i = 1; i <= 100; i++) {\n        if (counts[i] % 2 == 1) {\n            result[idx++] = i;\n        }\n    }\n    *returnSize = count;\n    return result;\n}",
+    "cpp": "#include <vector>\n#include <algorithm>\n#include <unordered_map>\n\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<int> toggleLightBulbs(vector<int>& bulbs) {\n        unordered_map<int, int> counts;\n        for (int b : bulbs) {\n            counts[b]++;\n        }\n        vector<int> result;\n        for (auto& pair : counts) {\n            if (pair.second % 2 == 1) {\n                result.push_back(pair.first);\n            }\n        }\n        sort(result.begin(), result.end());\n        return result;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int[] toggleLightBulbs(int[] bulbs) {\n        Map<Integer, Integer> counts = new HashMap<>();\n        for (int b : bulbs) {\n            counts.put(b, counts.getOrDefault(b, 0) + 1);\n        }\n        List<Integer> list = new ArrayList<>();\n        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {\n            if (entry.getValue() % 2 == 1) {\n                list.add(entry.getKey());\n            }\n        }\n        Collections.sort(list);\n        int[] result = new int[list.size()];\n        for (int i = 0; i < list.size(); i++) {\n            result[i] = list.get(i);\n        }\n        return result;\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          5
+        ]
+      ],
+      "inputDisplay": "[5]",
+      "expected": [
+        5
+      ],
+      "expectedDisplay": "[5]",
+      "hidden": false,
+      "clue": "A single toggle leaves the bulb on."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          1,
+          2,
+          3
+        ]
+      ],
+      "inputDisplay": "[1, 2, 3, 1, 2, 3]",
+      "expected": [],
+      "expectedDisplay": "[]",
+      "hidden": false,
+      "clue": "All bulbs are toggled an even number of times."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        [
+          50,
+          50,
+          50
+        ]
+      ],
+      "inputDisplay": "[50, 50, 50]",
+      "expected": [
+        50
+      ],
+      "expectedDisplay": "[50]",
+      "hidden": true,
+      "clue": "An odd number of toggles leaves the bulb on."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "inputDisplay": "[1, 2, 3, 4, 5]",
+      "expected": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "expectedDisplay": "[1, 2, 3, 4, 5]",
+      "hidden": true,
+      "clue": "Distinct bulbs all toggled once."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          1,
+          2,
+          1,
+          2,
+          1,
+          3,
+          3,
+          4
+        ]
+      ],
+      "inputDisplay": "[1, 2, 1, 2, 1, 3, 3, 4]",
+      "expected": [
+        1,
+        4
+      ],
+      "expectedDisplay": "[1, 4]",
+      "hidden": true,
+      "clue": "Mixed frequencies across multiple bulbs."
+    }
+  ],
+  "explanation": {
+    "approach": "Frequency counting and filtering",
+    "steps": [
+      "Count how many times each bulb number appears in the input list.",
+      "Check if each frequency count is an odd number because an odd number of toggles leaves a bulb on.",
+      "Collect all bulb numbers with odd frequency counts.",
+      "Sort the collected bulb numbers in ascending order to form the final result."
+    ],
+    "time": {
+      "order": "O(n + m log m)",
+      "reason": "Counting frequencies takes `n` steps. Sorting the `m` unique resulting bulbs takes `m log m` time."
+    },
+    "space": {
+      "order": "O(m)",
+      "reason": "The frequency map stores up to `m` unique bulb numbers."
+    }
+  }
+}
