@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { ProblemPanel } from '../components/ProblemPanel';
 import { ResultsModal } from '../components/ResultsModal';
 import { PUZZLES } from '../data/puzzles';
 import type { Language, Puzzle, PuzzleProgress } from '../types';
@@ -79,5 +80,33 @@ describe('results window', () => {
     const html = render('won', 'daily', { open: false });
     expect(html).not.toContain('How It Works');
     expect(html).not.toContain('Reference Solution');
+  });
+});
+
+describe('problem panel summary button', () => {
+  const renderPanel = (canViewSummary: boolean) =>
+    renderToStaticMarkup(
+      createElement(ProblemPanel, {
+        puzzle,
+        attempts: [],
+        status: 'playing',
+        elapsedSeconds: 0,
+        hintsUnlocked: 0,
+        selectedTestIdx: 0,
+        animatingRowIdx: null,
+        shakeRowIdx: null,
+        onSelectTest: vi.fn(),
+        onUnlockHint: vi.fn(),
+        onOpenResults: vi.fn(),
+        canViewSummary,
+      }),
+    );
+
+  it('shows the Summary button while playing when a completed summary exists', () => {
+    expect(renderPanel(true)).toContain('>Summary<');
+  });
+
+  it('hides the Summary button while playing when no completed summary exists', () => {
+    expect(renderPanel(false)).not.toContain('>Summary<');
   });
 });

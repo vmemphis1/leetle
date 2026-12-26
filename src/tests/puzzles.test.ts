@@ -9,6 +9,7 @@ import { LANGUAGES, type Puzzle, type RawTestExecution } from '../types';
 import {
   type DailyPuzzleFeed,
   getDailyNumber,
+  getDailyNumberForKey,
   getDailyPuzzle,
   getLocalDateKey,
   mergePuzzleBank,
@@ -182,6 +183,13 @@ describe('Daily Schedule & Gamification', () => {
     const { puzzle, dailyKey } = getDailyPuzzle(PUZZLES, launch);
     expect(dailyKey).toBe('2026-12-15');
     expect(puzzle.id).toBe('two-sum');
+  });
+
+  it('computes the daily number from a UTC date key and rejects invalid keys', () => {
+    expect(getDailyNumberForKey('2026-12-15')).toBe(1);
+    expect(getDailyNumberForKey('2026-12-25')).toBe(11);
+    expect(getDailyNumberForKey('2026-12-26')).toBe(12);
+    expect(getDailyNumberForKey('invalid')).toBeNull();
   });
 
   it('awards XP, increments daily streak, unlocks badges, and formats Wordle share card', () => {

@@ -16,6 +16,7 @@ import type {
 } from './types';
 import {
   type DailyPuzzleFeed,
+  getDailyNumberForKey,
   loadDailyFeed,
   mergePuzzleBank,
   resolveDailyPuzzle,
@@ -34,10 +35,12 @@ import { launchConfetti } from './utils/confetti';
 import {
   hasUnsavedChanges,
   isReplayKey,
-  loadLatestPractice,
+  loadLatestCompleted,
   loadSubmissions,
   newReplayKey,
   restoreWinningLanguage,
+  selectPracticeEntry,
+  type StoredProgressEntry,
   withSubmissionDraft,
   type Submission,
 } from './utils/submissions';
@@ -103,6 +106,8 @@ function createFreshProgress(
 export function App() {
   const [dailyFeed, setDailyFeed] = useState<DailyPuzzleFeed | null>();
   const allPuzzles = useMemo(() => mergePuzzleBank(PUZZLES, dailyFeed ?? null), [dailyFeed]);
+  const allPuzzlesRef = useRef(allPuzzles);
+  allPuzzlesRef.current = allPuzzles;
   const dailyInfo = useMemo(() => resolveDailyPuzzle(PUZZLES, dailyFeed ?? null), [dailyFeed]);
   const [mode, setMode] = useState<'daily' | 'practice'>('daily');
   const modeRef = useRef(mode);
@@ -123,13 +128,19 @@ export function App() {
     [allPuzzles, activePuzzleId, dailyInfo.puzzle],
   );
 
-  const [practiceKey, setPracticeKey] = useState('');
+  const [practiceEntry, setPracticeEntry] = useState<{
+    mode: 'daily' | 'practice';
+    idOrDate: string;
+  }>({ mode: 'practice', idOrDate: '' });
   const dailyPuzzleId = mode === 'daily' ? activePuzzle.id : dailyInfo.puzzle.id;
   const dailyStorageId = useMemo(
     () => getDailyStorageId(dailyInfo.dailyKey, dailyPuzzleId),
     [dailyInfo.dailyKey, dailyPuzzleId],
   );
-  const storageId = mode === 'daily' ? dailyStorageId : practiceKey;
+  const storageMode: 'daily' | 'practice' = mode === 'daily' ? 'daily' : practiceEntry.mode;
+  const storageModeRef = useRef(storageMode);
+  storageModeRef.current = storageMode;
+  const storageId = mode === 'daily' ? dailyStorageId : practiceEntry.idOrDate;
   const storageIdRef = useRef(storageId);
   storageIdRef.current = storageId;
 
@@ -192,6 +203,7 @@ export function App() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [submissionsOpen, setSubmissionsOpen] = useState(false);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [latestCompleted, setLatestCompleted] = useState<StoredProgressEntry | null>(null);
   const [newlyEarnedBadges, setNewlyEarnedBadges] = useState<BadgeId[]>([]);
 
   // Toasts
@@ -234,11 +246,34 @@ export function App() {
         .then(({ mergedStats, mergedProgressByKey }) => {
           if (!active) return;
           setStats(mergedStats);
-          setSubmissions(loadSubmissions(progressRef.current.puzzleId));
-          const currentKey = `${modeRef.current}:${storageIdRef.current}`;
+          const currentPuzzleId = progressRef.current.puzzleId;
+          const latestSubmissions = loadSubmissions(currentPuzzleId);
+          setSubmissions(latestSubmissions);
+          const latestWon = loadLatestCompleted(currentPuzzleId) ?? null;
+          setLatestCompleted(latestWon);
+          const currentKey = `${storageModeRef.current}:${storageIdRef.current}`;
           const mergedActive = mergedProgressByKey.get(currentKey);
-          if (mergedActive && mergedActive.puzzleId === progressRef.current.puzzleId) {
+          if (mergedActive && mergedActive.puzzleId === currentPuzzleId) {
             setProgress(restoreWinningLanguage(mergedActive));
+          } else if (
+            latestWon &&
+            modeRef.current === 'practice' &&
+            progressRef.current.status === 'playing' &&
+            progressRef.current.attempts.length === 0
+          ) {
+            const currentPuzzle = allPuzzlesRef.current.find((p) => p.id === currentPuzzleId);
+            const untouched =
+              !currentPuzzle ||
+              !hasUnsavedChanges(
+                currentPuzzle,
+                progressRef.current,
+                progressRef.current.language,
+                latestSubmissions,
+              );
+            if (untouched) {
+              setPracticeEntry({ mode: latestWon.mode, idOrDate: latestWon.idOrDate });
+              setProgress(restoreWinningLanguage(latestWon.progress));
+            }
           }
         })
         .catch(() => {
@@ -300,11 +335,13 @@ export function App() {
   useEffect(() => {
     // The provisional static puzzle shares today's key with the live puzzle.
     if (mode === 'daily' && dailyFeed === undefined && !progress.attempts.length) return;
-    savePuzzleProgress(mode, storageId, progress);
-  }, [mode, storageId, progress, dailyFeed]);
+    if (!storageId) return;
+    savePuzzleProgress(storageMode, storageId, progress);
+  }, [mode, storageMode, storageId, progress, dailyFeed]);
 
   useEffect(() => {
     setSubmissions(loadSubmissions(activePuzzle.id));
+    setLatestCompleted(loadLatestCompleted(activePuzzle.id) ?? null);
   }, [activePuzzle.id, progress.status]);
 
   // Save player stats whenever they update
@@ -326,7 +363,7 @@ export function App() {
 
   const loadPuzzleView = useCallback(
     (nextMode: 'daily' | 'practice', puzzle: Puzzle, replay?: { language: Language; code?: string }) => {
-      const practice = nextMode === 'practice' && !replay ? loadLatestPractice(puzzle.id) : null;
+      const practice = nextMode === 'practice' && !replay ? selectPracticeEntry(puzzle.id) : null;
       const saved = nextMode === 'daily'
         ? loadPuzzleProgress('daily', getDailyStorageId(dailyInfo.dailyKey, puzzle.id))
         : practice?.progress;
@@ -342,7 +379,13 @@ export function App() {
 
       setMode(nextMode);
       if (nextMode === 'practice') {
-        setPracticeKey(replay ? newReplayKey() : practice?.idOrDate ?? puzzle.id);
+        if (replay) {
+          setPracticeEntry({ mode: 'practice', idOrDate: newReplayKey() });
+        } else if (practice) {
+          setPracticeEntry({ mode: practice.mode, idOrDate: practice.idOrDate });
+        } else {
+          setPracticeEntry({ mode: 'practice', idOrDate: puzzle.id });
+        }
       }
       setActivePuzzleId(puzzle.id);
       setProgress(replay?.code !== undefined ? withSubmissionDraft(loaded, replay.language, replay.code) : loaded);
@@ -379,6 +422,10 @@ export function App() {
   const handleRetryPractice = () => {
     if (mode !== 'practice') return;
     const fresh = createFreshProgress(activePuzzle, 'practice', progress.language);
+    setPracticeEntry({
+      mode: 'practice',
+      idOrDate: storageMode === 'practice' && storageId ? storageId : activePuzzle.id,
+    });
     setProgress(fresh);
     setLiveCompileError(null);
     setSelectedTestIdx(0);
@@ -513,7 +560,7 @@ export function App() {
     };
     setProgress(nextProgress);
     if (authUserRef.current) {
-      void pushProgressToCloud(authUserRef.current.uid, mode, storageId, nextProgress).catch(() => {});
+      void pushProgressToCloud(authUserRef.current.uid, storageMode, storageId, nextProgress).catch(() => {});
     }
   };
 
@@ -538,7 +585,7 @@ export function App() {
       );
 
       // A cold compiler download can outlast a switch to another puzzle.
-      if (storageIdRef.current !== storageId || modeRef.current !== mode ||
+      if (storageIdRef.current !== storageId || storageModeRef.current !== storageMode ||
           progressRef.current.puzzleId !== activePuzzle.id) return;
 
       // Syntax/compile errors don't consume an attempt — they shake the active row so players fix typos fairly!
@@ -627,13 +674,13 @@ export function App() {
 
       setProgress(nextProgress);
       if (authUserRef.current) {
-        void pushProgressToCloud(authUserRef.current.uid, mode, storageId, nextProgress).catch(() => {});
+        void pushProgressToCloud(authUserRef.current.uid, storageMode, storageId, nextProgress).catch(() => {});
       }
       window.setTimeout(() => setAnimatingRowIdx(null), 950);
     } finally {
       setIsRunning(false);
     }
-  }, [activePuzzle, currentCode, fnNameForLang, isRunning, mode, progress, pushToast, stats, storageId]);
+  }, [activePuzzle, currentCode, fnNameForLang, isRunning, storageMode, progress, pushToast, stats, storageId]);
 
   const latestAttempt = progress.attempts.at(-1) ?? null;
   const inspectorResults = latestAttempt?.results ?? null;
@@ -643,10 +690,16 @@ export function App() {
     : 'Reset code to starter template';
 
   const dailySaved =
-    mode === 'daily'
+    storageMode === 'daily' && storageId === dailyStorageId
       ? progress
       : loadPuzzleProgress('daily', dailyStorageId);
   const dailyCompleted = dailySaved?.status === 'won';
+
+  const summaryProgress =
+    progress.status !== 'playing' ? progress : latestCompleted?.progress ?? null;
+  const summaryDailyNumber =
+    (summaryProgress?.dailyKey && getDailyNumberForKey(summaryProgress.dailyKey)) ||
+    dailyInfo.dailyNumber;
 
   return (
     <div className="app-shell">
@@ -683,6 +736,7 @@ export function App() {
           onSelectTest={setSelectedTestIdx}
           onUnlockHint={handleUnlockHint}
           onOpenResults={() => setResultsOpen(true)}
+          canViewSummary={summaryProgress !== null}
         />
 
         <section className="editor-pane" aria-label="Code editor and test runner">
@@ -732,7 +786,7 @@ export function App() {
 
           <div className="editor-frame">
             <CodeEditor
-              key={`${mode}:${storageId}:${activePuzzle.id}:${progress.language}`}
+              key={`${storageMode}:${storageId}:${activePuzzle.id}:${progress.language}`}
               value={currentCode}
               language={progress.language}
               isDark={isDark}
@@ -790,12 +844,12 @@ export function App() {
       <ToastHost toasts={toasts} onDismiss={dismissToast} suppressed={anyModalOpen} />
 
       <ResultsModal
-        open={resultsOpen}
+        open={resultsOpen && summaryProgress !== null}
         onClose={() => setResultsOpen(false)}
         puzzle={activePuzzle}
-        progress={progress}
+        progress={summaryProgress ?? progress}
         stats={stats}
-        dailyNumber={dailyInfo.dailyNumber}
+        dailyNumber={summaryDailyNumber}
         newlyEarnedBadges={newlyEarnedBadges}
         onPlayRandomPractice={handlePickRandomPractice}
         onRetryPractice={handleRetryPractice}

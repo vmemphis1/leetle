@@ -6,10 +6,12 @@ import { getDailyStorageId, loadPuzzleProgress, savePuzzleProgress } from '../ut
 import {
   hasUnsavedChanges,
   isReplayKey,
+  loadLatestCompleted,
   loadLatestPractice,
   loadSubmissions,
   newReplayKey,
   restoreWinningLanguage,
+  selectPracticeEntry,
   withSubmissionDraft,
 } from '../utils/submissions';
 
@@ -116,5 +118,81 @@ describe('successful submissions', () => {
     });
     expect(loadPuzzleProgress('daily', getDailyStorageId(date, won.puzzleId))?.status).toBe('won');
     expect(loadSubmissions(won.puzzleId)).toHaveLength(1);
+  });
+
+  it('loads a completed daily run when opening the puzzle from the archive', () => {
+    const dailyKey = '2026-12-25';
+    savePuzzleProgress('daily', dailyKey, { ...won, mode: 'daily', dailyKey });
+    const selected = selectPracticeEntry(won.puzzleId);
+    expect(selected?.mode).toBe('daily');
+    expect(selected?.idOrDate).toBe(dailyKey);
+    expect(restoreWinningLanguage(selected!.progress).language).toBe('javascript');
+    expect(restoreWinningLanguage(selected!.progress).drafts.javascript).toBe('// my answer\n');
+  });
+
+  it('prefers a completed daily win over a newer unfinished practice save', () => {
+    const dailyKey = '2026-12-25';
+    savePuzzleProgress('daily', dailyKey, { ...won, mode: 'daily', dailyKey });
+    savePuzzleProgress('practice', won.puzzleId, {
+      ...won,
+      status: 'playing',
+      startedAt: 900,
+      completedAt: undefined,
+      attempts: [],
+      drafts: { python: '# starter' },
+    });
+    const selected = selectPracticeEntry(won.puzzleId);
+    expect(selected?.mode).toBe('daily');
+    expect(selected?.idOrDate).toBe(dailyKey);
+  });
+
+  it('picks the newest win across daily and practice replays', () => {
+    const dailyKey = '2026-12-21';
+    savePuzzleProgress('daily', dailyKey, {
+      ...won,
+      mode: 'daily',
+      dailyKey,
+      attempts: [{ ...won.attempts[0], timestamp: 200 }],
+    });
+    const replayKey = newReplayKey();
+    savePuzzleProgress('practice', replayKey, {
+      ...won,
+      startedAt: 300,
+      completedAt: 400,
+      attempts: [{ ...won.attempts[0], timestamp: 400, language: 'python' }],
+      drafts: { python: '# newer practice win\n' },
+    });
+    const newerReplay = newReplayKey();
+    savePuzzleProgress('practice', newerReplay, {
+      ...won,
+      startedAt: 500,
+      status: 'playing',
+      completedAt: undefined,
+      attempts: [],
+      drafts: { python: '# unfinished replay' },
+    });
+    const selected = selectPracticeEntry(won.puzzleId);
+    expect(selected?.mode).toBe('practice');
+    expect(selected?.idOrDate).toBe(replayKey);
+  });
+
+  it('falls back to latest practice for never-won puzzles and ignores losses/playing in loadLatestCompleted', () => {
+    expect(loadLatestCompleted(won.puzzleId)).toBeUndefined();
+    expect(selectPracticeEntry(won.puzzleId)).toBeUndefined();
+
+    savePuzzleProgress('practice', won.puzzleId, { ...won, status: 'lost', startedAt: 200 });
+    expect(loadLatestCompleted(won.puzzleId)).toBeUndefined();
+    expect(selectPracticeEntry(won.puzzleId)?.progress.status).toBe('lost');
+
+    const playingKey = newReplayKey();
+    savePuzzleProgress('practice', playingKey, {
+      ...won,
+      status: 'playing',
+      startedAt: 300,
+      completedAt: undefined,
+      attempts: [],
+    });
+    expect(loadLatestCompleted(won.puzzleId)).toBeUndefined();
+    expect(selectPracticeEntry(won.puzzleId)?.idOrDate).toBe(playingKey);
   });
 });

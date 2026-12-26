@@ -61,10 +61,33 @@ export function isReplayKey(key: string): boolean {
   return key.startsWith('replay_');
 }
 
+export type StoredProgressEntry = ReturnType<typeof loadAllLocalProgress>[number];
+
 export function loadLatestPractice(puzzleId: string) {
   return loadAllLocalProgress()
     .filter(entry => entry.mode === 'practice' && entry.progress.puzzleId === puzzleId)
     .sort((a, b) => b.progress.startedAt - a.progress.startedAt)[0];
+}
+
+export function loadLatestCompleted(puzzleId: string): StoredProgressEntry | undefined {
+  const wonEntries = loadAllLocalProgress().filter(
+    entry => entry.progress.puzzleId === puzzleId && entry.progress.status === 'won',
+  );
+  if (wonEntries.length === 0) return undefined;
+
+  const withCode = wonEntries
+    .map(entry => ({ entry, submission: winningSubmission(entry.progress) }))
+    .filter((item): item is { entry: StoredProgressEntry; submission: Submission } => item.submission !== null)
+    .sort((a, b) => b.submission.timestamp - a.submission.timestamp);
+  if (withCode.length > 0) return withCode[0].entry;
+
+  const completedTimestamp = (progress: PuzzleProgress) =>
+    progress.attempts.at(-1)?.timestamp ?? progress.completedAt ?? progress.startedAt;
+  return wonEntries.sort((a, b) => completedTimestamp(b.progress) - completedTimestamp(a.progress))[0];
+}
+
+export function selectPracticeEntry(puzzleId: string): StoredProgressEntry | undefined {
+  return loadLatestCompleted(puzzleId) ?? loadLatestPractice(puzzleId);
 }
 
 export function loadSubmissions(puzzleId: string): Submission[] {

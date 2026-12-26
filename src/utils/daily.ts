@@ -31,6 +31,13 @@ export function getDailyNumber(date: Date = new Date()): number {
   return Math.max(1, diffDays + 1);
 }
 
+export function getDailyNumberForKey(dateKey: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  return getDailyNumber(new Date(Date.UTC(y, m - 1, d)));
+}
+
 export function getDailyPuzzle(puzzles: Puzzle[], date: Date = new Date()): {
   puzzle: Puzzle;
   dailyNumber: number;

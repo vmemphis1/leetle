@@ -16,6 +16,7 @@ interface ProblemPanelProps {
   onSelectTest: (index: number) => void;
   onUnlockHint: () => void;
   onOpenResults: () => void;
+  canViewSummary?: boolean;
 }
 
 export function ProblemPanel({
@@ -30,6 +31,7 @@ export function ProblemPanel({
   onSelectTest,
   onUnlockHint,
   onOpenResults,
+  canViewSummary,
 }: ProblemPanelProps) {
   const difficultyClass = puzzle.difficulty.toLowerCase();
 
@@ -53,7 +55,7 @@ export function ProblemPanel({
           <h1 id="puzzle-heading" tabIndex={-1} className="problem-title">
             {puzzle.title}
           </h1>
-          {status !== 'playing' && (
+          {(canViewSummary ?? status !== 'playing') && (
             <button type="button" className="btn btn--subtle btn--sm" onClick={onOpenResults}>
               <span>Summary</span>
             </button>
