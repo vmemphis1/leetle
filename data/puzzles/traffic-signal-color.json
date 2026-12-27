@@ -1,0 +1,125 @@
+{
+  "id": "traffic-signal-color",
+  "slug": "traffic-signal-color",
+  "number": 3894,
+  "title": "Traffic Signal Color",
+  "difficulty": "Easy",
+  "topic": "Simulation",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "trafficSignal",
+  "pythonFunctionName": "traffic_signal",
+  "description": "Given an integer `timer` representing the remaining seconds on a traffic signal, determine its state. Return \"Green\" if `timer == 0`, \"Orange\" if `timer == 30`, \"Red\" if `30 < timer <= 90`, and \"Invalid\" otherwise.",
+  "examples": [
+    {
+      "input": "timer = 60",
+      "output": "\"Red\"",
+      "explanation": "Since timer = 60 and 30 < timer <= 90, the answer is \"Red\"."
+    },
+    {
+      "input": "timer = 5",
+      "output": "\"Invalid\"",
+      "explanation": "Since timer = 5, it does not satisfy any of the given conditions."
+    }
+  ],
+  "constraints": [
+    "0 <= timer <= 1000"
+  ],
+  "hints": [
+    "Check each condition sequentially using standard conditional statements.",
+    "Pay attention to strict versus inclusive inequalities for the timer bounds."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function trafficSignal(timer) {\n  // ...\n  \n}",
+    "typescript": "function trafficSignal(timer: number): string {\n  // ...\n  return \"\";\n}",
+    "python": "def traffic_signal(timer: int) -> str:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function trafficSignal(timer) {\n    if (timer === 0) return \"Green\";\n    if (timer === 30) return \"Orange\";\n    if (timer > 30 && timer <= 90) return \"Red\";\n    return \"Invalid\";\n}",
+    "typescript": "function trafficSignal(timer: number): string {\n    if (timer === 0) return \"Green\";\n    if (timer === 30) return \"Orange\";\n    if (timer > 30 && timer <= 90) return \"Red\";\n    return \"Invalid\";\n}",
+    "python": "def traffic_signal(timer: int) -> str:\n    if timer == 0:\n        return \"Green\"\n    if timer == 30:\n        return \"Orange\"\n    if 30 < timer <= 90:\n        return \"Red\"\n    return \"Invalid\"",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nchar* trafficSignal(int timer) {\n    if (timer == 0) {\n        return \"Green\";\n    }\n    if (timer == 30) {\n        return \"Orange\";\n    }\n    if (timer > 30 && timer <= 90) {\n        return \"Red\";\n    }\n    return \"Invalid\";\n}",
+    "cpp": "// Common STL headers are included.\nusing namespace std;\n\nclass Solution {\npublic:\n    string trafficSignal(int timer) {\n        if (timer == 0) {\n            return \"Green\";\n        }\n        if (timer == 30) {\n            return \"Orange\";\n        }\n        if (timer > 30 && timer <= 90) {\n            return \"Red\";\n        }\n        return \"Invalid\";\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public String trafficSignal(int timer) {\n        if (timer == 0) {\n            return \"Green\";\n        }\n        if (timer == 30) {\n            return \"Orange\";\n        }\n        if (timer > 30 && timer <= 90) {\n            return \"Red\";\n        }\n        return \"Invalid\";\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        0
+      ],
+      "inputDisplay": "timer = 0",
+      "expected": "Green",
+      "expectedDisplay": "\"Green\"",
+      "hidden": false,
+      "clue": "Zero remaining time means Green."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        30
+      ],
+      "inputDisplay": "timer = 30",
+      "expected": "Orange",
+      "expectedDisplay": "\"Orange\"",
+      "hidden": false,
+      "clue": "Thirty seconds remaining means Orange."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        31
+      ],
+      "inputDisplay": "timer = 31",
+      "expected": "Red",
+      "expectedDisplay": "\"Red\"",
+      "hidden": true,
+      "clue": "Just above thirty enters the Red range."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        90
+      ],
+      "inputDisplay": "timer = 90",
+      "expected": "Red",
+      "expectedDisplay": "\"Red\"",
+      "hidden": true,
+      "clue": "Ninety is inclusive of the Red range upper bound."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        500
+      ],
+      "inputDisplay": "timer = 500",
+      "expected": "Invalid",
+      "expectedDisplay": "\"Invalid\"",
+      "hidden": true,
+      "clue": "Large timer values outside the specified ranges return Invalid."
+    }
+  ],
+  "explanation": {
+    "approach": "Direct conditional range checking",
+    "steps": [
+      "Check if the timer is exactly `0` to return `Green`.",
+      "Check if the timer is exactly `30` to return `Orange`.",
+      "Check if the timer is strictly greater than `30` and less than or equal to `90` to return `Red`.",
+      "Return `Invalid` for all other values falling outside these specified rules."
+    ],
+    "time": {
+      "order": "O(1)",
+      "reason": "The function performs a fixed sequence of numerical comparisons."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "No extra data structures or memory allocations are used."
+    }
+  }
+}
