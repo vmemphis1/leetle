@@ -78,6 +78,9 @@ export function mergePlayerStats(
   } else if (r.lastDailySolvedKey && r.lastDailySolvedKey === lastDailySolvedKey) {
     dailyStreak = Math.max(local.dailyStreak, r.dailyStreak);
   }
+  if (!lastDailySolvedKey) {
+    dailyStreak = 0;
+  }
 
   const guessDistribution = [0, 1, 2, 3, 4, 5].map((i) =>
     Math.max(local.guessDistribution[i] ?? 0, r.guessDistribution?.[i] ?? 0),
@@ -176,7 +179,9 @@ function sanitizeProgressForFirestore(progress: PuzzleProgress) {
     puzzleId: progress.puzzleId.slice(0, 120),
     mode: progress.mode,
     dailyKey:
-      typeof progress.dailyKey === 'string' && DATE_KEY_RE.test(progress.dailyKey)
+      progress.mode === 'daily' &&
+      typeof progress.dailyKey === 'string' &&
+      DATE_KEY_RE.test(progress.dailyKey)
         ? progress.dailyKey
         : null,
     status: progress.status,
@@ -297,7 +302,7 @@ export async function pullAndMergeCloudData(
     const prog: PuzzleProgress = {
       puzzleId: raw.puzzleId,
       mode: parsedId.mode,
-      dailyKey: typeof raw.dailyKey === 'string' ? raw.dailyKey : undefined,
+      dailyKey: parsedId.mode === 'daily' && typeof raw.dailyKey === 'string' ? raw.dailyKey : undefined,
       status:
         raw.status === 'won' || raw.status === 'lost' || raw.status === 'playing'
           ? raw.status

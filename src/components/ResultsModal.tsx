@@ -142,7 +142,7 @@ export function ResultsModal({
               )}
               {progress.xpBreakdown.speed > 0 && <span>Speed +{progress.xpBreakdown.speed}</span>}
               {progress.xpBreakdown.noHint > 0 && <span>No-Hint +{progress.xpBreakdown.noHint}</span>}
-              {progress.xpBreakdown.streakMultiplier > 1 && (
+              {progress.mode === 'daily' && progress.xpBreakdown.streakMultiplier > 1 && (
                 <span>Streak ×{progress.xpBreakdown.streakMultiplier}</span>
               )}
             </div>

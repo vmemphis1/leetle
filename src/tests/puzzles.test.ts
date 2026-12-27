@@ -19,6 +19,7 @@ import {
   applyCompletedGameToStats,
   buildShareText,
   createInitialStats,
+  getActiveDailyStreak,
 } from '../utils/gamification';
 import {
   mergePlayerStats,
@@ -326,6 +327,149 @@ describe('Daily Schedule & Gamification', () => {
     expect(mergedProg?.drafts.javascript).toBe('// draft');
     expect(mergedProg?.drafts.python).toBe('def two_sum(): pass');
     expect(mergedProg?.hintsUnlocked).toBe(1);
+  });
+
+  it('keeps streak, multiplier, and streak badges strictly for daily completions', () => {
+    const puzzle = PUZZLES[0];
+    const makeProgress = (
+      mode: 'daily' | 'practice',
+      status: 'won' | 'lost',
+      dailyKey?: string,
+    ) => ({
+      puzzleId: puzzle.id,
+      mode,
+      dailyKey,
+      status,
+      language: 'javascript' as const,
+      drafts: {},
+      hintsUnlocked: 0,
+      elapsedSeconds: 45,
+      startedAt: 1000,
+      attempts: [
+        {
+          attemptNumber: 1,
+          language: 'javascript' as const,
+          timestamp: 2000,
+          totalMs: 1,
+          results: [],
+        },
+      ],
+    });
+
+    const activeDailyStats = {
+      ...createInitialStats(),
+      dailyStreak: 6,
+      maxStreak: 6,
+      lastDailySolvedKey: '2026-12-20',
+    };
+
+    // Winning a practice puzzle (even if dailyKey is present) does not affect streak, multiplier, or streak badges
+    const practiceWin = applyCompletedGameToStats(
+      activeDailyStats,
+      puzzle,
+      makeProgress('practice', 'won', '2026-12-21'),
+    );
+    expect(practiceWin.nextStats.dailyStreak).toBe(6);
+    expect(practiceWin.nextStats.maxStreak).toBe(6);
+    expect(practiceWin.nextStats.lastDailySolvedKey).toBe('2026-12-20');
+    expect(practiceWin.xpBreakdown?.streakMultiplier).toBe(1);
+    expect(practiceWin.newBadges).not.toContain('streak_3');
+    expect(practiceWin.newBadges).not.toContain('streak_7');
+    expect(practiceWin.newBadges).not.toContain('streak_30');
+
+    // Also verify practice wins cannot award streak_7 when maxStreak already qualifies
+    const highMaxPracticeWin = applyCompletedGameToStats(
+      { ...createInitialStats(), maxStreak: 30 },
+      puzzle,
+      makeProgress('practice', 'won'),
+    );
+    expect(highMaxPracticeWin.newBadges).not.toContain('streak_3');
+    expect(highMaxPracticeWin.newBadges).not.toContain('streak_7');
+    expect(highMaxPracticeWin.newBadges).not.toContain('streak_30');
+
+    // Losing a practice puzzle leaves dailyStreak unchanged
+    const practiceLoss = applyCompletedGameToStats(
+      activeDailyStats,
+      puzzle,
+      makeProgress('practice', 'lost'),
+    );
+    expect(practiceLoss.nextStats.dailyStreak).toBe(6);
+    expect(practiceLoss.nextStats.lastDailySolvedKey).toBe('2026-12-20');
+  });
+
+  it('tracks consecutive daily streaks, multipliers, badges, and out-of-order edge cases', () => {
+    const puzzle = PUZZLES[0];
+    const makeDaily = (status: 'won' | 'lost', dailyKey: string) => ({
+      puzzleId: puzzle.id,
+      mode: 'daily' as const,
+      dailyKey,
+      status,
+      language: 'javascript' as const,
+      drafts: {},
+      hintsUnlocked: 0,
+      elapsedSeconds: 45,
+      startedAt: 1000,
+      attempts: [
+        {
+          attemptNumber: 1,
+          language: 'javascript' as const,
+          timestamp: 2000,
+          totalMs: 1,
+          results: [],
+        },
+      ],
+    });
+
+    const day1 = applyCompletedGameToStats(createInitialStats(), puzzle, makeDaily('won', '2026-12-20'));
+    expect(day1.nextStats.dailyStreak).toBe(1);
+    expect(day1.nextStats.maxStreak).toBe(1);
+    expect(day1.xpBreakdown?.streakMultiplier).toBe(1);
+    expect(day1.newBadges).not.toContain('streak_3');
+
+    const day2 = applyCompletedGameToStats(day1.nextStats, puzzle, makeDaily('won', '2026-12-21'));
+    expect(day2.nextStats.dailyStreak).toBe(2);
+    expect(day2.nextStats.maxStreak).toBe(2);
+    expect(day2.xpBreakdown?.streakMultiplier).toBe(1.1);
+    expect(day2.newBadges).not.toContain('streak_3');
+
+    const day3 = applyCompletedGameToStats(day2.nextStats, puzzle, makeDaily('won', '2026-12-22'));
+    expect(day3.nextStats.dailyStreak).toBe(3);
+    expect(day3.nextStats.maxStreak).toBe(3);
+    expect(day3.xpBreakdown?.streakMultiplier).toBe(1.2);
+    expect(day3.newBadges).toContain('streak_3');
+
+    // Winning an older daily leaves current streak and lastDailySolvedKey intact without streak bonus
+    const olderWin = applyCompletedGameToStats(day3.nextStats, puzzle, makeDaily('won', '2026-12-19'));
+    expect(olderWin.nextStats.dailyStreak).toBe(3);
+    expect(olderWin.nextStats.lastDailySolvedKey).toBe('2026-12-22');
+    expect(olderWin.xpBreakdown?.streakMultiplier).toBe(1);
+
+    // Losing a daily for an already-solved date does not wipe the streak
+    const sameDayLoss = applyCompletedGameToStats(day3.nextStats, puzzle, makeDaily('lost', '2026-12-22'));
+    expect(sameDayLoss.nextStats.dailyStreak).toBe(3);
+
+    // Losing an unsolved daily resets the streak to 0
+    const nextDayLoss = applyCompletedGameToStats(day3.nextStats, puzzle, makeDaily('lost', '2026-12-23'));
+    expect(nextDayLoss.nextStats.dailyStreak).toBe(0);
+    expect(nextDayLoss.nextStats.maxStreak).toBe(3);
+
+    // Stale dailyStreak with null lastDailySolvedKey is normalized during cloud merge
+    const mergedNoKey = mergePlayerStats(
+      { ...createInitialStats(), dailyStreak: 5, maxStreak: 5, lastDailySolvedKey: null },
+      { dailyStreak: 3, maxStreak: 4, lastDailySolvedKey: null },
+    );
+    expect(mergedNoKey.dailyStreak).toBe(0);
+    expect(mergedNoKey.maxStreak).toBe(5);
+  });
+
+  it('computes active daily streak relative to today UTC date key', () => {
+    const stats = { dailyStreak: 5, lastDailySolvedKey: '2026-12-27' };
+    expect(getActiveDailyStreak(stats, '2026-12-27')).toBe(5);
+    expect(getActiveDailyStreak(stats, '2026-12-28')).toBe(5);
+    expect(getActiveDailyStreak(stats, '2026-12-29')).toBe(0);
+    expect(getActiveDailyStreak({ dailyStreak: 5, lastDailySolvedKey: null }, '2026-12-27')).toBe(0);
+    expect(getActiveDailyStreak({ dailyStreak: 5, lastDailySolvedKey: 'invalid' }, '2026-12-27')).toBe(0);
+    expect(getActiveDailyStreak({ dailyStreak: 0, lastDailySolvedKey: '2026-12-27' }, '2026-12-27')).toBe(0);
   });
 });
 

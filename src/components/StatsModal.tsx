@@ -1,6 +1,6 @@
 import { LANGUAGES } from '../types';
 import type { BadgeId, PlayerStats } from '../types';
-import { BADGES, getRankForXp, LANGUAGE_LABELS } from '../utils/gamification';
+import { BADGES, getActiveDailyStreak, getRankForXp, LANGUAGE_LABELS } from '../utils/gamification';
 import { BadgeIcon, RankIcon } from './BadgeIcon';
 import { ModalDialog } from './ModalDialog';
 
@@ -8,15 +8,17 @@ interface StatsModalProps {
   open: boolean;
   onClose: () => void;
   stats: PlayerStats;
+  dailyKey?: string;
 }
 
 
 const ALL_BADGE_IDS = Object.keys(BADGES) as BadgeId[];
 
-export function StatsModal({ open, onClose, stats }: StatsModalProps) {
+export function StatsModal({ open, onClose, stats, dailyKey }: StatsModalProps) {
   const winRate = stats.totalPlayed > 0 ? Math.round((stats.totalSolved / stats.totalPlayed) * 100) : 0;
   const maxDist = Math.max(1, ...stats.guessDistribution);
   const { current: rank, next: nextRank, progressPct } = getRankForXp(stats.xp);
+  const activeStreak = getActiveDailyStreak(stats, dailyKey);
 
   return (
     <ModalDialog open={open} onClose={onClose} title="Your Leetle Stats" subtitle={`${rank.title} · ${stats.xp} XP`} size="md">
@@ -31,8 +33,8 @@ export function StatsModal({ open, onClose, stats }: StatsModalProps) {
             <span className="kpi-box__label">Win %</span>
           </div>
           <div className="kpi-box">
-            <span className="kpi-box__val">{stats.dailyStreak}</span>
-            <span className="kpi-box__label">Streak</span>
+            <span className="kpi-box__val">{activeStreak}</span>
+            <span className="kpi-box__label">Daily Streak</span>
           </div>
           <div className="kpi-box">
             <span className="kpi-box__val">{stats.maxStreak}</span>

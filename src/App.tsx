@@ -629,8 +629,11 @@ export function App() {
         setSelectedTestIdx(firstNonPass);
       }
 
+      const isDailyRun = mode === 'daily' && storageMode === 'daily';
       let nextProgress: PuzzleProgress = {
         ...progress,
+        mode: isDailyRun ? 'daily' : 'practice',
+        dailyKey: isDailyRun ? (progress.dailyKey ?? dailyInfo.dailyKey) : undefined,
         drafts: { ...progress.drafts, [progress.language]: currentCode },
         status: nextStatus,
         attempts: [...progress.attempts, attemptRecord],
@@ -680,7 +683,7 @@ export function App() {
     } finally {
       setIsRunning(false);
     }
-  }, [activePuzzle, currentCode, fnNameForLang, isRunning, storageMode, progress, pushToast, stats, storageId]);
+  }, [activePuzzle, currentCode, dailyInfo.dailyKey, fnNameForLang, isRunning, mode, storageMode, progress, pushToast, stats, storageId]);
 
   const latestAttempt = progress.attempts.at(-1) ?? null;
   const inspectorResults = latestAttempt?.results ?? null;
@@ -710,6 +713,7 @@ export function App() {
       <HeaderBar
         mode={mode}
         dailyCompleted={Boolean(dailyCompleted)}
+        dailyKey={dailyInfo.dailyKey}
         stats={stats}
         isDark={isDark}
         authAvailable={authAvailable}
@@ -855,7 +859,7 @@ export function App() {
         onRetryPractice={handleRetryPractice}
       />
 
-      <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} stats={stats} />
+      <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} stats={stats} dailyKey={dailyInfo.dailyKey} />
 
       <SubmissionsModal
         open={submissionsOpen}

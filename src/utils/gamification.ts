@@ -8,9 +8,26 @@ import type {
   PuzzleProgress,
   XpBreakdown,
 } from '../types';
-import { formatDuration, getPreviousDateKey } from './daily';
+import { formatDuration, getPreviousDateKey, getUtcDateKey } from './daily';
 
 export const MAX_ATTEMPTS = 6;
+
+const DATE_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const STREAK_BADGE_IDS = new Set<BadgeId>(['streak_3', 'streak_7', 'streak_30']);
+
+export function getActiveDailyStreak(
+  stats: Pick<PlayerStats, 'dailyStreak' | 'lastDailySolvedKey'>,
+  todayKey: string = getUtcDateKey(),
+): number {
+  if (
+    stats.dailyStreak <= 0 ||
+    !stats.lastDailySolvedKey ||
+    !DATE_KEY_RE.test(stats.lastDailySolvedKey)
+  ) {
+    return 0;
+  }
+  return stats.lastDailySolvedKey >= getPreviousDateKey(todayKey) ? stats.dailyStreak : 0;
+}
 
 export interface RankTier {
   title: string;
@@ -244,8 +261,16 @@ export function applyCompletedGameToStats(
 
   next.totalPlayed += 1;
 
+  const isValidDaily =
+    progress.mode === 'daily' &&
+    typeof progress.dailyKey === 'string' &&
+    DATE_KEY_RE.test(progress.dailyKey);
+
   if (progress.status !== 'won') {
-    if (progress.mode === 'daily') {
+    if (
+      progress.mode === 'daily' &&
+      (!progress.dailyKey || !next.lastDailySolvedKey || progress.dailyKey > next.lastDailySolvedKey)
+    ) {
       next.dailyStreak = 0;
     }
     return { nextStats: next, newBadges: [] };
@@ -266,16 +291,24 @@ export function applyCompletedGameToStats(
     next.solvedPuzzleIds.push(puzzle.id);
   }
 
-  // Update daily streak if this is today's daily
-  if (progress.mode === 'daily' && progress.dailyKey) {
-    if (next.lastDailySolvedKey === progress.dailyKey) {
+  // Update daily streak only when completing a daily challenge
+  let effectiveStreak = 1;
+  if (isValidDaily) {
+    const dailyKey = progress.dailyKey!;
+    if (next.lastDailySolvedKey === dailyKey) {
       // Already counted today
-    } else if (next.lastDailySolvedKey === getPreviousDateKey(progress.dailyKey)) {
+      effectiveStreak = Math.max(1, next.dailyStreak);
+    } else if (next.lastDailySolvedKey && dailyKey < next.lastDailySolvedKey) {
+      // Earlier daily than latest solved date: leave current streak intact without applying bonus
+      effectiveStreak = 1;
+    } else if (next.lastDailySolvedKey === getPreviousDateKey(dailyKey)) {
       next.dailyStreak += 1;
-      next.lastDailySolvedKey = progress.dailyKey;
+      next.lastDailySolvedKey = dailyKey;
+      effectiveStreak = Math.max(1, next.dailyStreak);
     } else {
       next.dailyStreak = 1;
-      next.lastDailySolvedKey = progress.dailyKey;
+      next.lastDailySolvedKey = dailyKey;
+      effectiveStreak = 1;
     }
     next.maxStreak = Math.max(next.maxStreak, next.dailyStreak);
   }
@@ -285,18 +318,20 @@ export function applyCompletedGameToStats(
     attemptsUsed,
     progress.elapsedSeconds,
     progress.hintsUnlocked,
-    Math.max(1, next.dailyStreak),
+    effectiveStreak,
   );
   next.xp += xpBreakdown.total;
 
   // Evaluate newly earned badges
-  const candidateBadges = earnedMilestones(next);
+  const candidateBadges = earnedMilestones(next).filter(
+    (id) => isValidDaily || !STREAK_BADGE_IDS.has(id),
+  );
   if (attemptsUsed === 1) candidateBadges.push('one_shot');
   if (progress.elapsedSeconds <= 60) candidateBadges.push('speed_demon');
   if (next.languagesSolved.length >= 3) {
     candidateBadges.push('polyglot');
   }
-  if (next.dailyStreak >= 3) candidateBadges.push('streak_3');
+  if (isValidDaily && next.dailyStreak >= 3) candidateBadges.push('streak_3');
   if ((puzzle.difficulty === 'Medium' || puzzle.difficulty === 'Hard') && progress.hintsUnlocked === 0) {
     candidateBadges.push('purist');
   }
@@ -386,7 +421,12 @@ export function loadPuzzleProgress(
   try {
     const raw = localStorage.getItem(getProgressStorageKey(mode, idOrDate));
     if (!raw) return null;
-    return JSON.parse(raw) as PuzzleProgress;
+    const parsed = JSON.parse(raw) as PuzzleProgress;
+    if (mode === 'practice' && (parsed.mode !== 'practice' || parsed.dailyKey !== undefined)) {
+      const { dailyKey: _ignored, ...rest } = parsed;
+      return { ...rest, mode: 'practice' };
+    }
+    return parsed;
   } catch {
     return null;
   }

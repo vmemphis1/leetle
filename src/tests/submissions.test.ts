@@ -195,4 +195,16 @@ describe('successful submissions', () => {
     expect(loadLatestCompleted(won.puzzleId)).toBeUndefined();
     expect(selectPracticeEntry(won.puzzleId)?.idOrDate).toBe(playingKey);
   });
+
+  it('normalizes corrupted practice entries that carry daily mode or dailyKey', () => {
+    savePuzzleProgress('practice', 'corrupted', {
+      ...won,
+      mode: 'daily',
+      dailyKey: '2026-12-26',
+    });
+    const loaded = loadPuzzleProgress('practice', 'corrupted');
+    expect(loaded).not.toBeNull();
+    expect(loaded?.mode).toBe('practice');
+    expect(loaded?.dailyKey).toBeUndefined();
+  });
 });

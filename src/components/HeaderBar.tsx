@@ -1,6 +1,6 @@
 import { Cloud, Flame, LogOut, Moon, Sun } from 'lucide-react';
 import type { PlayerStats } from '../types';
-import { getRankForXp } from '../utils/gamification';
+import { getActiveDailyStreak, getRankForXp } from '../utils/gamification';
 
 export interface AuthUserSummary {
   uid: string;
@@ -12,6 +12,7 @@ export interface AuthUserSummary {
 interface HeaderBarProps {
   mode: 'daily' | 'practice';
   dailyCompleted: boolean;
+  dailyKey?: string;
   stats: PlayerStats;
   isDark: boolean;
   authAvailable: boolean;
@@ -28,6 +29,7 @@ interface HeaderBarProps {
 export function HeaderBar({
   mode,
   dailyCompleted,
+  dailyKey,
   stats,
   isDark,
   authAvailable,
@@ -41,6 +43,7 @@ export function HeaderBar({
   onSignOut,
 }: HeaderBarProps) {
   const { current: rank } = getRankForXp(stats.xp);
+  const activeStreak = getActiveDailyStreak(stats, dailyKey);
   const initial = (authUser?.displayName || authUser?.email || 'U').slice(0, 1).toUpperCase();
 
   return (
@@ -83,10 +86,10 @@ export function HeaderBar({
           type="button"
           className="stat-chip"
           onClick={onOpenStats}
-          aria-label={`Streak ${stats.dailyStreak} days, ${stats.xp} XP, rank ${rank.title}. Open statistics.`}
+          aria-label={`Daily streak ${activeStreak} days, ${stats.xp} XP, rank ${rank.title}. Open statistics.`}
         >
-          <Flame size={15} className={`stat-chip__flame ${stats.dailyStreak > 0 ? 'is-lit' : ''}`} aria-hidden="true" />
-          <span className="stat-chip__num">{stats.dailyStreak}</span>
+          <Flame size={15} className={`stat-chip__flame ${activeStreak > 0 ? 'is-lit' : ''}`} aria-hidden="true" />
+          <span className="stat-chip__num">{activeStreak}</span>
           <span className="stat-chip__sep" aria-hidden="true">
             ·
           </span>
