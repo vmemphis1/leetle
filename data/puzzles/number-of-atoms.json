@@ -1,0 +1,127 @@
+{
+  "id": "number-of-atoms",
+  "slug": "number-of-atoms",
+  "number": 726,
+  "title": "Number of Atoms",
+  "difficulty": "Hard",
+  "topic": "String Stack",
+  "parAttempts": 3,
+  "parSeconds": 300,
+  "functionName": "countOfAtoms",
+  "pythonFunctionName": "count_of_atoms",
+  "description": "Given a chemical `formula` string, return the count of each atom in sorted order. Elements start with an uppercase letter followed by lowercase letters, optionally followed by a count. Parentheses group formulas together with an optional following multiplier count.",
+  "examples": [
+    {
+      "input": "formula = \"H2O\"",
+      "output": "\"H2O\"",
+      "explanation": "The count of elements are {'H': 2, 'O': 1}."
+    },
+    {
+      "input": "formula = \"Mg(OH)2\"",
+      "output": "\"H2MgO2\"",
+      "explanation": "The count of elements are {'H': 2, 'Mg': 1, 'O': 2}."
+    }
+  ],
+  "constraints": [
+    "1 <= formula.length <= 1000",
+    "formula consists of English letters, digits, '(', and ')'",
+    "formula is always valid"
+  ],
+  "hints": [
+    "Use a stack to keep track of element counts when entering and exiting parentheses.",
+    "Parse elements, numbers, and brackets sequentially from right to left or left to right."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function countOfAtoms(formula) {\n  // ...\n  \n}",
+    "typescript": "function countOfAtoms(formula: string): string {\n  // ...\n  return \"\";\n}",
+    "python": "def count_of_atoms(formula: str) -> str:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function countOfAtoms(formula) {\n    let i = 0;\n    const n = formula.length;\n    \n    function parse() {\n        let map = new Map();\n        while (i < n) {\n            if (formula[i] === '(') {\n                i++;\n                let subMap = parse();\n                let iStart = i;\n                while (i < n && formula[i] >= '0' && formula[i] <= '9') i++;\n                let mult = iStart < i ? parseInt(formula.slice(iStart, i)) : 1;\n                for (let [atom, count] of subMap) {\n                    map.set(atom, (map.get(atom) || 0) + count * mult);\n                }\n            } else if (formula[i] === ')') {\n                i++;\n                return map;\n            } else {\n                let iStart = i;\n                i++;\n                while (i < n && formula[i] >= 'a' && formula[i] <= 'z') i++;\n                let atom = formula.slice(iStart, i);\n                iStart = i;\n                while (i < n && formula[i] >= '0' && formula[i] <= '9') i++;\n                let count = iStart < i ? parseInt(formula.slice(iStart, i)) : 1;\n                map.set(atom, (map.get(atom) || 0) + count);\n            }\n        }\n        return map;\n    }\n    \n    let finalMap = parse();\n    let sortedAtoms = Array.from(finalMap.keys()).sort();\n    let res = \"\";\n    for (let atom of sortedAtoms) {\n        res += atom;\n        let c = finalMap.get(atom);\n        if (c > 1) res += c;\n    }\n    return res;\n}",
+    "typescript": "function countOfAtoms(formula: string): string {\n    let i = 0;\n    const n = formula.length;\n    \n    function parse(): Map<string, number> {\n        let map = new Map<string, number>();\n        while (i < n) {\n            if (formula[i] === '(') {\n                i++;\n                let subMap = parse();\n                let iStart = i;\n                while (i < n && formula[i] >= '0' && formula[i] <= '9') i++;\n                let mult = iStart < i ? parseInt(formula.slice(iStart, i)) : 1;\n                for (let [atom, count] of subMap) {\n                    map.set(atom, (map.get(atom) || 0) + count * mult);\n                }\n            } else if (formula[i] === ')') {\n                i++;\n                return map;\n            } else {\n                let iStart = i;\n                i++;\n                while (i < n && formula[i] >= 'a' && formula[i] <= 'z') i++;\n                let atom = formula.slice(iStart, i);\n                iStart = i;\n                while (i < n && formula[i] >= '0' && formula[i] <= '9') i++;\n                let count = iStart < i ? parseInt(formula.slice(iStart, i)) : 1;\n                map.set(atom, (map.get(atom) || 0) + count);\n            }\n        }\n        return map;\n    }\n    \n    let finalMap = parse();\n    let sortedAtoms = Array.from(finalMap.keys()).sort();\n    let res = \"\";\n    for (let atom of sortedAtoms) {\n        res += atom;\n        let c = finalMap.get(atom)!;\n        if (c > 1) res += c;\n    }\n    return res;\n}",
+    "python": "def count_of_atoms(formula: str) -> str:\n    i = 0\n    n = len(formula)\n    \n    def parse():\n        nonlocal i\n        stack_map = defaultdict(int)\n        while i < n:\n            if formula[i] == '(':\n                i += 1\n                sub_map = parse()\n                i_start = i\n                while i < n and formula[i].isdigit():\n                    i += 1\n                mult = int(formula[i_start:i]) if i_start < i else 1\n                for atom, count in sub_map.items():\n                    stack_map[atom] += count * mult\n            elif formula[i] == ')':\n                i += 1\n                return stack_map\n            else:\n                i_start = i\n                i += 1\n                while i < n and formula[i].islower():\n                    i += 1\n                atom = formula[i_start:i]\n                i_start = i\n                while i < n and formula[i].isdigit():\n                    i += 1\n                count = int(formula[i_start:i]) if i_start < i else 1\n                stack_map[atom] += count\n        return stack_map\n\n    final_map = parse()\n    res = []\n    for atom in sorted(final_map.keys()):\n        res.append(atom)\n        c = final_map[atom]\n        if c > 1:\n            res.append(str(c))\n    return \"\".join(res)",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <ctype.h>\n\ntypedef struct {\n    char* key;\n    int val;\n} AtomCount;\n\ntypedef struct {\n    AtomCount* data;\n    int size;\n    int capacity;\n} Map;\n\nMap* createMap() {\n    Map* m = malloc(sizeof(Map));\n    m->size = 0;\n    m->capacity = 8;\n    m->data = malloc(m->capacity * sizeof(AtomCount));\n    return m;\n}\n\nvoid addMap(Map* m, const char* key, int val) {\n    for (int i = 0; i < m->size; i++) {\n        if (strcmp(m->data[i].key, key) == 0) {\n            m->data[i].val += val;\n            return;\n        }\n    }\n    if (m->size >= m->capacity) {\n        m->capacity *= 2;\n        m->data = realloc(m->data, m->capacity * sizeof(AtomCount));\n    }\n    m->data[m->size].key = strdup(key);\n    m->data[m->size].val = val;\n    m->size++;\n}\n\nvoid freeMap(Map* m) {\n    for (int i = 0; i < m->size; i++) {\n        free(m->data[i].key);\n    }\n    free(m->data);\n    free(m);\n}\n\nint compareAtoms(const void* a, const void* b) {\n    AtomCount* ac1 = (AtomCount*)a;\n    AtomCount* ac2 = (AtomCount*)b;\n    return strcmp(ac1->key, ac2->key);\n}\n\nMap* parseFormula(char* formula, int* idx, int len) {\n    Map* stack_map = createMap();\n    while (*idx < len) {\n        if (formula[*idx] == '(') {\n            (*idx)++;\n            Map* sub_map = parseFormula(formula, idx, len);\n            int i_start = *idx;\n            while (*idx < len && isdigit(formula[*idx])) {\n                (*idx)++;\n            }\n            int mult = 1;\n            if (*idx > i_start) {\n                char num_buf[32];\n                int len_num = *idx - i_start;\n                memcpy(num_buf, formula + i_start, len_num);\n                num_buf[len_num] = '\\0';\n                mult = atoi(num_buf);\n            }\n            for (int i = 0; i < sub_map->size; i++) {\n                char buf[64];\n                strcpy(buf, sub_map->data[i].key);\n                addMap(stack_map, buf, sub_map->data[i].val * mult);\n            }\n            freeMap(sub_map);\n        } else if (formula[*idx] == ')') {\n            (*idx)++;\n            return stack_map;\n        } else {\n            int i_start = (*idx)++;\n            while (*idx < len && islower(formula[*idx])) {\n                (*idx)++;\n            }\n            char atom[64];\n            int len_atom = *idx - i_start;\n            memcpy(atom, formula + i_start, len_atom);\n            atom[len_atom] = '\\0';\n\n            i_start = *idx;\n            while (*idx < len && isdigit(formula[*idx])) {\n                (*idx)++;\n            }\n            int count = 1;\n            if (*idx > i_start) {\n                char num_buf[32];\n                int len_num = *idx - i_start;\n                memcpy(num_buf, formula + i_start, len_num);\n                num_buf[len_num] = '\\0';\n                count = atoi(num_buf);\n            }\n            addMap(stack_map, atom, count);\n        }\n    }\n    return stack_map;\n}\n\nchar* countOfAtoms(char* formula) {\n    int idx = 0;\n    int len = strlen(formula);\n    Map* final_map = parseFormula(formula, &idx, len);\n\n    qsort(final_map->data, final_map->size, sizeof(AtomCount), compareAtoms);\n\n    int res_cap = 256;\n    int res_len = 0;\n    char* res = malloc(res_cap);\n    res[0] = '\\0';\n\n    for (int i = 0; i < final_map->size; i++) {\n        char temp[128];\n        if (final_map->data[i].val > 1) {\n            snprintf(temp, sizeof(temp), \"%s%d\", final_map->data[i].key, final_map->data[i].val);\n        } else {\n            snprintf(temp, sizeof(temp), \"%s\", final_map->data[i].key);\n        }\n        int t_len = strlen(temp);\n        while (res_len + t_len >= res_cap) {\n            res_cap *= 2;\n            res = realloc(res, res_cap);\n        }\n        strcat(res, temp);\n        res_len += t_len;\n    }\n\n    freeMap(final_map);\n    return res;\n}",
+    "cpp": "#include <string>\n#include <map>\n#include <vector>\n#include <cctype>\n\nusing namespace std;\n\nclass Solution {\npublic:\n    string countOfAtoms(string formula) {\n        int i = 0;\n        int n = formula.length();\n        \n        auto parse = [&](auto& self) -> map<string, int> {\n            map<string, int> stack_map;\n            while (i < n) {\n                if (formula[i] == '(') {\n                    i++;\n                    map<string, int> sub_map = self(self);\n                    int i_start = i;\n                    while (i < n && isdigit(formula[i])) {\n                        i++;\n                    }\n                    int mult = (i > i_start) ? stoi(formula.substr(i_start, i - i_start)) : 1;\n                    for (auto& [atom, count] : sub_map) {\n                        stack_map[atom] += count * mult;\n                    }\n                } else if (formula[i] == ')') {\n                    i++;\n                    return stack_map;\n                } else {\n                    int i_start = i;\n                    i++;\n                    while (i < n && islower(formula[i])) {\n                        i++;\n                    }\n                    string atom = formula.substr(i_start, i - i_start);\n                    i_start = i;\n                    while (i < n && isdigit(formula[i])) {\n                        i++;\n                    }\n                    int count = (i > i_start) ? stoi(formula.substr(i_start, i - i_start)) : 1;\n                    stack_map[atom] += count;\n                }\n            }\n            return stack_map;\n        };\n        \n        map<string, int> final_map = parse(parse);\n        string res = \"\";\n        for (auto& [atom, count] : final_map) {\n            res += atom;\n            if (count > 1) {\n                res += to_string(count);\n            }\n        }\n        return res;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    private int i = 0;\n    private int n = 0;\n    private String formulaStr = \"\";\n\n    private Map<String, Integer> parse() {\n        Map<String, Integer> stackMap = new TreeMap<>();\n        while (i < n) {\n            if (formulaStr.charAt(i) == '(') {\n                i++;\n                Map<String, Integer> subMap = parse();\n                int iStart = i;\n                while (i < n && Character.isDigit(formulaStr.charAt(i))) {\n                    i++;\n                }\n                int mult = i > iStart ? Integer.parseInt(formulaStr.substring(iStart, i)) : 1;\n                for (Map.Entry<String, Integer> entry : subMap.entrySet()) {\n                    stackMap.put(entry.getKey(), stackMap.getOrDefault(entry.getKey(), 0) + entry.getValue() * mult);\n                }\n            } else if (formulaStr.charAt(i) == ')') {\n                i++;\n                return stackMap;\n            } else {\n                int iStart = i;\n                i++;\n                while (i < n && Character.isLowerCase(formulaStr.charAt(i))) {\n                    i++;\n                }\n                String atom = formulaStr.substring(iStart, i);\n                iStart = i;\n                while (i < n && Character.isDigit(formulaStr.charAt(i))) {\n                    i++;\n                }\n                int count = i > iStart ? Integer.parseInt(formulaStr.substring(iStart, i)) : 1;\n                stackMap.put(atom, stackMap.getOrDefault(atom, 0) + count);\n            }\n        }\n        return stackMap;\n    }\n\n    public String countOfAtoms(String formula) {\n        formulaStr = formula;\n        i = 0;\n        n = formula.length();\n        Map<String, Integer> finalMap = parse();\n        StringBuilder res = new StringBuilder();\n        for (Map.Entry<String, Integer> entry : finalMap.entrySet()) {\n            res.append(entry.getKey());\n            int c = entry.getValue();\n            if (c > 1) {\n                res.append(c);\n            }\n        }\n        return res.toString();\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        "He"
+      ],
+      "inputDisplay": "formula = \"He\"",
+      "expected": "He",
+      "expectedDisplay": "\"He\"",
+      "hidden": false,
+      "clue": "Single element without count"
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        "H2O2"
+      ],
+      "inputDisplay": "formula = \"H2O2\"",
+      "expected": "H2O2",
+      "expectedDisplay": "\"H2O2\"",
+      "hidden": false,
+      "clue": "Multiple elements with counts"
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        "(H)2"
+      ],
+      "inputDisplay": "formula = \"(H)2\"",
+      "expected": "H2",
+      "expectedDisplay": "\"H2\"",
+      "hidden": true,
+      "clue": "Simple parentheses with a multiplier"
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        "B(H2O)2Be3"
+      ],
+      "inputDisplay": "formula = \"B(H2O)2Be3\"",
+      "expected": "BBe3H4O2",
+      "hidden": true,
+      "clue": "Nested combinations with sorting required",
+      "expectedDisplay": "\"BBe3H4O2\""
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        "((N4O3)2)3"
+      ],
+      "inputDisplay": "formula = \"((N4O3)2)3\"",
+      "expected": "N24O18",
+      "expectedDisplay": "\"N24O18\"",
+      "hidden": true,
+      "clue": "Deeply nested parentheses scaling counts"
+    }
+  ],
+  "explanation": {
+    "approach": "Recursive descent with maps",
+    "steps": [
+      "Scan through the formula string character by character while keeping track of the current index.",
+      "When encountering an opening parenthesis, recursively parse the inner section to get a map of atom counts.",
+      "Multiply every count in the inner map by the number that follows the closing parenthesis.",
+      "Combine all atom counts into maps and sort the unique element names alphabetically to build the final result."
+    ],
+    "time": {
+      "order": "O(n · u log u)",
+      "reason": "The string of length `n` is parsed in linear time, and the `u` unique atoms are sorted alphabetically."
+    },
+    "space": {
+      "order": "O(n)",
+      "reason": "The map and recursion stack store at most `n` entries for nested groups and unique atoms."
+    }
+  }
+}
