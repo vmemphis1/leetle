@@ -11,5 +11,6 @@
   "number-of-islands",
   "unique-morse-code-words",
   "validate-ip-address",
-  "number-of-atoms"
+  "number-of-atoms",
+  "partition-equal-subset-sum"
 ]

@@ -1,0 +1,163 @@
+{
+  "id": "partition-equal-subset-sum",
+  "slug": "partition-equal-subset-sum",
+  "number": 416,
+  "title": "Partition Equal Subset Sum",
+  "difficulty": "Medium",
+  "topic": "Dynamic Programming",
+  "parAttempts": 2,
+  "parSeconds": 240,
+  "functionName": "canPartition",
+  "pythonFunctionName": "can_partition",
+  "description": "Given an integer array `nums`, return `true` if you can partition the array into two subsets such that the sum of the elements in both subsets is equal, or `false` otherwise.",
+  "examples": [
+    {
+      "input": "nums = [1,5,11,5]",
+      "output": "true",
+      "explanation": "The array can be partitioned as [1, 5, 5] and [11]."
+    },
+    {
+      "input": "nums = [1,2,3,5]",
+      "output": "false",
+      "explanation": "The array cannot be partitioned into equal sum subsets."
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 200",
+    "1 <= nums[i] <= 100"
+  ],
+  "hints": [
+    "Think of this as a 0-1 knapsack problem where target weight is the sum of all elements divided by 2.",
+    "Use a boolean array or bitset to keep track of all achievable subset sums."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function canPartition(nums) {\n  // ...\n  \n}",
+    "typescript": "function canPartition(nums: number[]): boolean {\n  // ...\n  return false;\n}",
+    "python": "def can_partition(nums: list[int]) -> bool:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function canPartition(nums) {\n  const sum = nums.reduce((a, b) => a + b, 0);\n  if (sum % 2 !== 0) return false;\n  const target = sum / 2;\n  let dp = new Uint8Array(target + 1);\n  dp[0] = 1;\n  for (const num of nums) {\n    for (let i = target; i >= num; i--) {\n      dp[i] |= dp[i - num];\n    }\n  }\n  return dp[target] === 1;\n}",
+    "typescript": "function canPartition(nums: number[]): boolean {\n  const sum = nums.reduce((a, b) => a + b, 0);\n  if (sum % 2 !== 0) return false;\n  const target = sum / 2;\n  const dp = new Array(target + 1).fill(false);\n  dp[0] = true;\n  for (const num of nums) {\n    for (let i = target; i >= num; i--) {\n      dp[i] = dp[i] || dp[i - num];\n    }\n  }\n  return dp[target];\n}",
+    "python": "def can_partition(nums: list[int]) -> bool:\n    total = sum(nums)\n    if total % 2 != 0:\n        return False\n    target = total // 2\n    dp = 1\n    for num in nums:\n        dp |= dp << num\n    return bool((dp >> target) & 1)\n",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nbool canPartition(int* nums, int numsSize) {\n    int total = 0;\n    for (int i = 0; i < numsSize; i++) {\n        total += nums[i];\n    }\n    if (total % 2 != 0) {\n        return false;\n    }\n    int target = total / 2;\n    unsigned long long dp = 1;\n    for (int i = 0; i < numsSize; i++) {\n        dp |= dp << nums[i];\n    }\n    return (dp >> target) & 1;\n}",
+    "cpp": "// Common STL headers are included.\nusing namespace std;\n\nclass Solution {\npublic:\n    bool canPartition(vector<int>& nums) {\n        int total = 0;\n        for (int num : nums) {\n            total += num;\n        }\n        if (total % 2 != 0) {\n            return false;\n        }\n        int target = total / 2;\n        unsigned long long dp = 1;\n        for (int num : nums) {\n            dp |= dp << num;\n        }\n        return (dp >> target) & 1;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean canPartition(int[] nums) {\n        int total = 0;\n        for (int num : nums) {\n            total += num;\n        }\n        if (total % 2 != 0) {\n            return false;\n        }\n        int target = total / 2;\n        long dp = 1L;\n        for (int num : nums) {\n            dp |= dp << num;\n        }\n        return ((dp >> target) & 1L) == 1L;\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          2,
+          2,
+          3,
+          5
+        ]
+      ],
+      "inputDisplay": "[2, 2, 3, 5]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": false,
+      "clue": "Total sum is odd or subsets cannot balance."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          1,
+          2,
+          5
+        ]
+      ],
+      "inputDisplay": "[1, 2, 5]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": false,
+      "clue": "Total sum is 8, target is 4, but no combination reaches 4."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        [
+          100
+        ]
+      ],
+      "inputDisplay": "[100]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": true,
+      "clue": "Single element cannot be split."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        [
+          2,
+          2,
+          1,
+          1
+        ]
+      ],
+      "inputDisplay": "[2, 2, 1, 1]",
+      "expected": true,
+      "expectedDisplay": "true",
+      "hidden": true,
+      "clue": "Can be split into [2, 1] and [2, 1]."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          20
+        ]
+      ],
+      "inputDisplay": "[1 * 19, 20]",
+      "expected": false,
+      "expectedDisplay": "false",
+      "hidden": true,
+      "clue": "Lots of ones and one large value."
+    }
+  ],
+  "explanation": {
+    "approach": "Bitmask subset sum matching",
+    "steps": [
+      "Find the total sum of all numbers in the array. If the sum is odd, it is impossible to split it into two equal integer halves, so return false.",
+      "Calculate the target sum by dividing the total sum by two. Each subset must add up to this target value.",
+      "Use a bitmask to track every possible subset sum we can form. Start with a bitmask representing a sum of zero.",
+      "For each number in the array, shift the bitmask left by that number and combine it with the original bitmask using bitwise OR. Finally check if the bit for the target sum is set."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "The loop runs `n` times for the elements in the array and each bitwise operation takes constant time."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "The bitmask state is stored in a single integer variable requiring constant auxiliary space."
+    }
+  }
+}
