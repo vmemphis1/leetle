@@ -1,0 +1,165 @@
+{
+  "id": "kth-distinct-string-in-an-array",
+  "slug": "kth-distinct-string-in-an-array",
+  "number": 2053,
+  "title": "Kth Distinct String in an Array",
+  "difficulty": "Easy",
+  "topic": "Hash Table",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "kthDistinct",
+  "pythonFunctionName": "kth_distinct",
+  "description": "Given an array of strings `arr` and an integer `k`, return the `k^th` distinct string present in `arr` in its original order of appearance. A distinct string is one that appears only once. If there are fewer than `k` distinct strings, return an empty string `\"\"`.",
+  "examples": [
+    {
+      "input": "arr = [\"d\",\"b\",\"c\",\"b\",\"c\",\"a\"], k = 2",
+      "output": "\"a\"",
+      "explanation": "The distinct strings are \"d\" and \"a\". The 2nd distinct string is \"a\"."
+    },
+    {
+      "input": "arr = [\"aaa\",\"aa\",\"a\"], k = 1",
+      "output": "\"aaa\"",
+      "explanation": "All strings are distinct, and the 1st distinct string is \"aaa\"."
+    }
+  ],
+  "constraints": [
+    "1 <= k <= arr.length <= 1000",
+    "1 <= arr[i].length <= 5",
+    "arr[i] consists of lowercase English letters."
+  ],
+  "hints": [
+    "Count the frequency of each string in the array.",
+    "Iterate through the array again to find the distinct strings in their original order."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function kthDistinct(arr, k) {\n  // ...\n  \n}",
+    "typescript": "function kthDistinct(arr: string[], k: number): string {\n  // ...\n  return \"\";\n}",
+    "python": "def kth_distinct(arr: list[str], k: int) -> str:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function kthDistinct(arr, k) {\n  const count = {};\n  for (const s of arr) {\n    count[s] = (count[s] || 0) + 1;\n  }\n  let distinctSeen = 0;\n  for (const s of arr) {\n    if (count[s] === 1) {\n      distinctSeen++;\n      if (distinctSeen === k) {\n        return s;\n      }\n    }\n  }\n  return \"\";\n}",
+    "typescript": "function kthDistinct(arr: string[], k: number): string {\n  const count = new Map<string, number>();\n  for (const s of arr) {\n    count.set(s, (count.get(s) || 0) + 1);\n  }\n  let distinctSeen = 0;\n  for (const s of arr) {\n    if (count.get(s) === 1) {\n      distinctSeen++;\n      if (distinctSeen === k) {\n        return s;\n      }\n    }\n  }\n  return \"\";\n}",
+    "python": "def kth_distinct(arr: list[str], k: int) -> str:\n    counts = {}\n    for s in arr:\n        counts[s] = counts.get(s, 0) + 1\n    distinct_seen = 0\n    for s in arr:\n        if counts[s] == 1:\n            distinct_seen += 1\n            if distinct_seen == k:\n                return s\n    return \"\"",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\ntypedef struct {\n    char* key;\n    int count;\n} HashItem;\n\nchar* kthDistinct(char** arr, int arrSize, int k) {\n    HashItem* table = (HashItem*)calloc(arrSize, sizeof(HashItem));\n    int tableSize = 0;\n    \n    for (int i = 0; i < arrSize; i++) {\n        int found = -1;\n        for (int j = 0; j < tableSize; j++) {\n            if (strcmp(table[j].key, arr[i]) == 0) {\n                found = j;\n                break;\n            }\n        }\n        if (found != -1) {\n            table[found].count++;\n        } else {\n            table[tableSize].key = arr[i];\n            table[tableSize].count = 1;\n            tableSize++;\n        }\n    }\n    \n    int distinct_seen = 0;\n    for (int i = 0; i < arrSize; i++) {\n        int count = 0;\n        for (int j = 0; j < tableSize; j++) {\n            if (strcmp(table[j].key, arr[i]) == 0) {\n                count = table[j].count;\n                break;\n            }\n        }\n        if (count == 1) {\n            distinct_seen++;\n            if (distinct_seen == k) {\n                free(table);\n                return arr[i];\n            }\n        }\n    }\n    \n    free(table);\n    return \"\";\n}",
+    "cpp": "// Common STL headers are included.\nusing namespace std;\n\nclass Solution {\npublic:\n    string kthDistinct(vector<string>& arr, int k) {\n        unordered_map<string, int> counts;\n        for (const string& s : arr) {\n            counts[s]++;\n        }\n        int distinct_seen = 0;\n        for (const string& s : arr) {\n            if (counts[s] == 1) {\n                distinct_seen++;\n                if (distinct_seen == k) {\n                    return s;\n                }\n            }\n        }\n        return \"\";\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public String kthDistinct(String[] arr, int k) {\n        Map<String, Integer> counts = new HashMap<>();\n        for (String s : arr) {\n            counts.put(s, counts.getOrDefault(s, 0) + 1);\n        }\n        int distinct_seen = 0;\n        for (String s : arr) {\n            if (counts.get(s) == 1) {\n                distinct_seen++;\n                if (distinct_seen == k) {\n                    return s;\n                }\n            }\n        }\n        return \"\";\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          "x",
+          "y",
+          "x",
+          "z",
+          "w",
+          "y"
+        ],
+        1
+      ],
+      "inputDisplay": "arr = [\"x\",\"y\",\"x\",\"z\",\"w\",\"y\"], k = 1",
+      "expected": "z",
+      "expectedDisplay": "\"z\"",
+      "hidden": false,
+      "clue": "The first distinct string in the array."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          "a",
+          "b",
+          "a",
+          "c",
+          "b"
+        ],
+        2
+      ],
+      "inputDisplay": "arr = [\"a\",\"b\",\"a\",\"c\",\"b\"], k = 2",
+      "expected": "",
+      "expectedDisplay": "\"\"",
+      "hidden": false,
+      "clue": "There is only 1 distinct string (\"c\"), so k=2 yields an empty string."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        [
+          "abc"
+        ],
+        1
+      ],
+      "inputDisplay": "arr = [\"abc\"], k = 1",
+      "expected": "abc",
+      "expectedDisplay": "\"abc\"",
+      "hidden": true,
+      "clue": "An array with a single element."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        [
+          "foo",
+          "bar",
+          "foo",
+          "baz",
+          "bar",
+          "qux"
+        ],
+        2
+      ],
+      "inputDisplay": "arr = [\"foo\",\"bar\",\"foo\",\"baz\",\"bar\",\"qux\"], k = 2",
+      "expected": "qux",
+      "expectedDisplay": "\"qux\"",
+      "hidden": true,
+      "clue": "Look closely at which elements appear only once and their relative order."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          "m",
+          "n",
+          "o",
+          "p",
+          "m",
+          "n",
+          "o",
+          "p",
+          "unique1",
+          "unique2"
+        ],
+        2
+      ],
+      "inputDisplay": "arr = [\"m\",\"n\",\"o\",\"p\",\"m\",\"n\",\"o\",\"p\",\"unique1\",\"unique2\"], k = 2",
+      "expected": "unique2",
+      "expectedDisplay": "\"unique2\"",
+      "hidden": true,
+      "clue": "Repeated block followed by distinct tail elements."
+    }
+  ],
+  "explanation": {
+    "approach": "Hash map frequency counting",
+    "steps": [
+      "Count how many times each string appears by looping through the array and storing frequencies in a hash map.",
+      "Loop through the array a second time to check each string frequency in the map.",
+      "Track how many distinct strings appear only once and return the one that matches the `k^th` target.",
+      "Return an empty string if there are fewer than `k` distinct strings."
+    ],
+    "time": {
+      "order": "O(n · m)",
+      "reason": "There are `n` strings in the array with up to `m` characters each, and hash operations take time proportional to the string length."
+    },
+    "space": {
+      "order": "O(n · m)",
+      "reason": "The hash map stores up to `n` unique strings of length `m`."
+    }
+  }
+}
