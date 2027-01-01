@@ -11,5 +11,6 @@
   "unique-morse-code-words",
   "validate-ip-address",
   "number-of-atoms",
-  "partition-equal-subset-sum"
+  "partition-equal-subset-sum",
+  "longest-continuous-increasing-subsequence"
 ]

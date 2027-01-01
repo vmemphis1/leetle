@@ -1,0 +1,162 @@
+{
+  "id": "longest-continuous-increasing-subsequence",
+  "slug": "longest-continuous-increasing-subsequence",
+  "number": 674,
+  "title": "Longest Continuous Increasing Subsequence",
+  "difficulty": "Easy",
+  "topic": "Array",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "findLengthOfLCIS",
+  "pythonFunctionName": "find_length_of_l_c_i_s",
+  "description": "Given an unsorted array of integers `nums`, return the length of the longest continuous strictly increasing subsequence (subarray).",
+  "examples": [
+    {
+      "input": "nums = [1,3,5,4,7]",
+      "output": "3",
+      "explanation": "The longest continuous increasing subsequence is [1,3,5] with length 3."
+    },
+    {
+      "input": "nums = [2,2,2,2,2]",
+      "output": "1",
+      "explanation": "The longest continuous increasing subsequence is [2] with length 1."
+    }
+  ],
+  "constraints": [
+    "1 <= nums.length <= 10^4",
+    "-10^9 <= nums[i] <= 10^9"
+  ],
+  "hints": [
+    "Keep track of the length of the current increasing window.",
+    "Reset the window length to 1 whenever nums[i] <= nums[i-1]."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function findLengthOfLCIS(nums) {\n  // ...\n  \n}",
+    "typescript": "function findLengthOfLCIS(nums: number[]): number {\n  // ...\n  return 0;\n}",
+    "python": "def find_length_of_l_c_i_s(nums: list[int]) -> int:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function findLengthOfLCIS(nums) {\n  if (!nums.length) return 0;\n  let maxLen = 1, curLen = 1;\n  for (let i = 1; i < nums.length; i++) {\n    if (nums[i] > nums[i - 1]) {\n      curLen++;\n      if (curLen > maxLen) maxLen = curLen;\n    } else {\n      curLen = 1;\n    }\n  }\n  return maxLen;\n}",
+    "typescript": "function findLengthOfLCIS(nums: number[]): number {\n  if (!nums.length) return 0;\n  let maxLen = 1, curLen = 1;\n  for (let i = 1; i < nums.length; i++) {\n    if (nums[i] > nums[i - 1]) {\n      curLen++;\n      if (curLen > maxLen) maxLen = curLen;\n    } else {\n      curLen = 1;\n    }\n  }\n  return maxLen;\n}",
+    "python": "def find_length_of_l_c_i_s(nums: list[int]) -> int:\n    if not nums:\n        return 0\n    max_len = 1\n    cur_len = 1\n    for i in range(1, len(nums)):\n        if nums[i] > nums[i - 1]:\n            cur_len += 1\n            if cur_len > max_len:\n                max_len = cur_len\n        else:\n            cur_len = 1\n    return max_len\n",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nint findLengthOfLCIS(int* nums, int numsSize) {\n    if (numsSize <= 0) {\n        return 0;\n    }\n    int max_len = 1;\n    int cur_len = 1;\n    for (int i = 1; i < numsSize; i++) {\n        if (nums[i] > nums[i - 1]) {\n            cur_len++;\n            if (cur_len > max_len) {\n                max_len = cur_len;\n            }\n        } else {\n            cur_len = 1;\n        }\n    }\n    return max_len;\n}",
+    "cpp": "// Common STL headers are included.\nusing namespace std;\n\nclass Solution {\npublic:\n    int findLengthOfLCIS(vector<int>& nums) {\n        if (nums.empty()) {\n            return 0;\n        }\n        int max_len = 1;\n        int cur_len = 1;\n        for (size_t i = 1; i < nums.size(); i++) {\n            if (nums[i] > nums[i - 1]) {\n                cur_len++;\n                if (cur_len > max_len) {\n                    max_len = cur_len;\n                }\n            } else {\n                cur_len = 1;\n            }\n        }\n        return max_len;\n    }\n};",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int findLengthOfLCIS(int[] nums) {\n        if (nums == null || nums.length == 0) {\n            return 0;\n        }\n        int max_len = 1;\n        int cur_len = 1;\n        for (int i = 1; i < nums.length; i++) {\n            if (nums[i] > nums[i - 1]) {\n                cur_len++;\n                if (cur_len > max_len) {\n                    max_len = cur_len;\n                }\n            } else {\n                cur_len = 1;\n            }\n        }\n        return max_len;\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        [
+          1,
+          3,
+          5,
+          7
+        ]
+      ],
+      "inputDisplay": "[1,3,5,7]",
+      "expected": 4,
+      "expectedDisplay": "4",
+      "hidden": false,
+      "clue": "All elements form a strictly increasing sequence."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        [
+          5,
+          4,
+          3,
+          2,
+          1
+        ]
+      ],
+      "inputDisplay": "[5,4,3,2,1]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": false,
+      "clue": "The array is strictly decreasing."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        [
+          10
+        ]
+      ],
+      "inputDisplay": "[10]",
+      "expected": 1,
+      "expectedDisplay": "1",
+      "hidden": true,
+      "clue": "Single element array."
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "inputDisplay": "[1,2,3,1,2,3,4,5]",
+      "expected": 5,
+      "expectedDisplay": "5",
+      "hidden": true,
+      "clue": "There are multiple increasing segments; find the longest one."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          1,
+          2,
+          3
+        ]
+      ],
+      "inputDisplay": "[1,2,3,4,5,6,7,8,9,10,1,2,3]",
+      "expected": 10,
+      "expectedDisplay": "10",
+      "hidden": true,
+      "clue": "Starts with a long increasing sequence followed by a reset."
+    }
+  ],
+  "explanation": {
+    "approach": "Linear scan with counters",
+    "steps": [
+      "Check if the array is empty and return zero if it is.",
+      "Keep track of the length of the current strictly increasing sequence and the maximum length found so far.",
+      "Loop through the array starting from the second element and compare each number with the previous one.",
+      "Increase the current length if the number is larger than the previous one or reset it to one otherwise, and update the maximum length whenever the current length beats it."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "The algorithm visits each element of the array once in a single pass."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "The solution only uses a couple of integer variables for tracking lengths."
+    }
+  }
+}
