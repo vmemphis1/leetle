@@ -1,0 +1,126 @@
+{
+  "id": "second-largest-digit-in-a-string",
+  "slug": "second-largest-digit-in-a-string",
+  "number": 1796,
+  "title": "Second Largest Digit in a String",
+  "difficulty": "Easy",
+  "topic": "String",
+  "parAttempts": 2,
+  "parSeconds": 180,
+  "functionName": "secondHighest",
+  "pythonFunctionName": "second_highest",
+  "description": "Given an alphanumeric string `s`, return the second largest numerical digit that appears in `s`, or `-1` if it does not exist. An alphanumeric string consists of lowercase English letters and digits.",
+  "examples": [
+    {
+      "input": "s = \"dfa12321afd\"",
+      "output": "2",
+      "explanation": "The digits that appear in s are [1, 2, 3]. The second largest digit is 2."
+    },
+    {
+      "input": "s = \"abc1111\"",
+      "output": "-1",
+      "explanation": "The digits that appear in s are [1]. There is no second largest digit."
+    }
+  ],
+  "constraints": [
+    "1 <= s.length <= 500",
+    "s consists of only lowercase English letters and digits."
+  ],
+  "hints": [
+    "Collect all distinct digits present in the string.",
+    "Sort or track the two largest unique digits."
+  ],
+  "compareMode": "exact",
+  "starterCode": {
+    "javascript": "function secondHighest(s) {\n  // ...\n  \n}",
+    "typescript": "function secondHighest(s: string): number {\n  // ...\n  return 0;\n}",
+    "python": "def second_highest(s: str) -> int:\n    # ...\n    pass\n"
+  },
+  "referenceSolution": {
+    "javascript": "function secondHighest(s) {\n  let first = -1;\n  let second = -1;\n  for (let i = 0; i < s.length; i++) {\n    let ch = s[i];\n    if (ch >= '0' && ch <= '9') {\n      let val = ch.charCodeAt(0) - 48;\n      if (val > first) {\n        second = first;\n        first = val;\n      } else if (val < first && val > second) {\n        second = val;\n      }\n    }\n  }\n  return second;\n}",
+    "typescript": "function secondHighest(s: string): number {\n  let first = -1;\n  let second = -1;\n  for (let i = 0; i < s.length; i++) {\n    let ch = s[i];\n    if (ch >= '0' && ch <= '9') {\n      let val = ch.charCodeAt(0) - 48;\n      if (val > first) {\n        second = first;\n        first = val;\n      } else if (val < first && val > second) {\n        second = val;\n      }\n    }\n  }\n  return second;\n}",
+    "python": "def second_highest(s: str) -> int:\n    digits = set()\n    for ch in s:\n        if ch.isdigit():\n            digits.add(int(ch))\n    sorted_digits = sorted(list(digits))\n    if len(sorted_digits) < 2:\n        return -1\n    return sorted_digits[-2]\n",
+    "c": "#include <stdbool.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdio.h>\n#include <math.h>\n#include <limits.h>\n\nint secondHighest(char* s) {\n    bool seen[10] = {false};\n    for (int i = 0; s[i] != '\\0'; i++) {\n        if (s[i] >= '0' && s[i] <= '9') {\n            seen[s[i] - '0'] = true;\n        }\n    }\n    int count = 0;\n    for (int i = 9; i >= 0; i--) {\n        if (seen[i]) {\n            count++;\n            if (count == 2) {\n                return i;\n            }\n        }\n    }\n    return -1;\n}",
+    "cpp": "#include <string>\n#include <set>\n#include <vector>\n#include <algorithm>\n\nusing namespace std;\n\nclass Solution {\npublic:\n    int secondHighest(string s) {\n        set<int> digits;\n        for (char ch : s) {\n            if (ch >= '0' && ch <= '9') {\n                digits.insert(ch - '0');\n            }\n        }\n        vector<int> sorted_digits(digits.begin(), digits.end());\n        if (sorted_digits.size() < 2) {\n            return -1;\n        }\n        return sorted_digits[sorted_digits.size() - 2];\n    }\n};\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int secondHighest(String s) {\n        Set<Integer> digits = new HashSet<>();\n        for (int i = 0; i < s.length(); i++) {\n            char ch = s.charAt(i);\n            if (ch >= '0' && ch <= '9') {\n                digits.add(ch - '0');\n            }\n        } \n        List<Integer> sortedDigits = new ArrayList<>(digits);\n        Collections.sort(sortedDigits);\n        if (sortedDigits.size() < 2) {\n            return -1;\n        }\n        return sortedDigits.get(sortedDigits.size() - 2);\n    }\n}"
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "label": "Case 1",
+      "input": [
+        "abc9def8"
+      ],
+      "inputDisplay": "s = \"abc9def8\"",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": false,
+      "clue": "Two distinct large digits are present."
+    },
+    {
+      "id": "t2",
+      "label": "Case 2",
+      "input": [
+        "a0b0c0"
+      ],
+      "inputDisplay": "s = \"a0b0c0\"",
+      "expected": -1,
+      "expectedDisplay": "-1",
+      "hidden": false,
+      "clue": "Only one unique digit exists."
+    },
+    {
+      "id": "t3",
+      "label": "Edge Case",
+      "input": [
+        "no_digits_here"
+      ],
+      "inputDisplay": "s = \"no_digits_here\"",
+      "expected": -1,
+      "expectedDisplay": "-1",
+      "hidden": true,
+      "clue": "What happens when there are no numbers at all?"
+    },
+    {
+      "id": "t4",
+      "label": "Tricky Case",
+      "input": [
+        "a7b8c9d7e8f9"
+      ],
+      "inputDisplay": "s = \"a7b8c9d7e8f9\"",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": true,
+      "clue": "Duplicates appear multiple times."
+    },
+    {
+      "id": "t5",
+      "label": "Stress Test",
+      "input": [
+        "0123456789a"
+      ],
+      "inputDisplay": "s = \"0123456789a\"",
+      "expected": 8,
+      "expectedDisplay": "8",
+      "hidden": true,
+      "clue": "All digits from 0 to 9 are present."
+    }
+  ],
+  "explanation": {
+    "approach": "Collect and sort unique digits",
+    "steps": [
+      "Look at every character in the string one by one.",
+      "Check if the character is a numerical digit and save it into a collection to remove duplicates.",
+      "Sort the collected digits in increasing order.",
+      "Return the second to last digit if it exists or return negative one."
+    ],
+    "time": {
+      "order": "O(n)",
+      "reason": "The algorithm loops through the string of length `n` once and then performs constant time operations on at most 10 digits."
+    },
+    "space": {
+      "order": "O(1)",
+      "reason": "The set of digits can never store more than 10 unique values regardless of the input string length."
+    }
+  }
+}
